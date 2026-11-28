@@ -24,17 +24,17 @@ export const Hero: React.FC<HeroProps> = ({
   const { isDark } = useTheme();
 
   return (
-    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-2 sm:pt-3 pb-12 sm:pb-16 overflow-x-clip transition-colors duration-200">
-      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 sm:pt-1 pb-4">
+    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-2 sm:pt-3 pb-0 overflow-x-clip transition-colors duration-200">
+      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 sm:pt-1 pb-0">
 
         {/* Coluna Esquerda: Logo junto e centralizado com o texto próximo à margem esquerda | Coluna Direita: Foto próxima ao cabeçalho */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Logo + Texto centralizados juntos no lado esquerdo */}
-          <div className="md:col-span-6 flex flex-col items-center text-center pt-2 sm:pt-4 md:pt-6">
-            {/* Logo Principal junto e centralizado com o texto */}
+          {/* Coluna Esquerda: Logo + Texto centralizados juntos no lado esquerdo; no celular ocupa a tela inicial com folga superior */}
+          <div className="md:col-span-6 min-h-[calc(100svh-4.5rem)] md:min-h-0 flex flex-col items-center justify-center md:justify-start text-center pt-6 pb-4 sm:pt-8 sm:pb-6 md:pt-6 md:pb-0">
+            {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop) */}
             <div className="w-full flex justify-center mb-4 sm:mb-5 group">
-              <div className="relative w-44 h-44 sm:w-52 sm:h-52 md:w-60 md:h-60 lg:w-68 lg:h-68 flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300 shrink-0">
+              <div className="relative w-[134px] h-[134px] max-w-[48vw] aspect-square sm:w-[141px] sm:h-[141px] md:w-[120px] md:h-[120px] md:max-w-none lg:w-[136px] lg:h-[136px] flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300 shrink-0">
                 <img
                   src={customLogoUrl || "/deolinda_logo.png"}
                   alt="Logo Deolinda Pizzaria"
@@ -45,31 +45,31 @@ export const Hero: React.FC<HeroProps> = ({
               </div>
             </div>
 
-            {/* Imagem / Letreiro Vetorizado */}
-            <div className="flex flex-col items-center justify-center w-full max-w-lg mb-3.5">
+            {/* Imagem / Letreiro Vetorizado (-20% no celular, -50% no desktop) */}
+            <div className="flex flex-col items-center justify-center w-full max-w-lg mb-4">
               {customEmblemUrl && isEmblemEnabled !== false ? (
                 <img
                   src={customEmblemUrl}
                   alt="Emblema Deolinda Pizzaria"
-                  className="h-16 sm:h-20 md:h-28 w-auto max-w-full object-contain object-center filter drop-shadow-xs hover:scale-105 transition-transform duration-300"
+                  className="h-[50px] sm:h-[55px] md:h-14 w-auto max-w-full object-contain object-center filter drop-shadow-xs hover:scale-105 transition-transform duration-300"
                 />
               ) : (
                 <DeolindaLogotype
                   variant={isDark ? 'white' : 'original'}
-                  className="h-11 sm:h-12 md:h-14 w-auto max-w-[280px] sm:max-w-[360px] drop-shadow-xs hover:scale-105 transition-transform duration-300"
+                  className="h-[33px] sm:h-[35px] md:h-7 w-auto max-w-[56vw] sm:max-w-[260px] md:max-w-[180px] drop-shadow-xs hover:scale-105 transition-transform duration-300"
                 />
               )}
             </div>
 
             {/* Identidade italiana vetorizada */}
-            <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 mt-0.5 mb-5">
-              <TricolorBands direction="left" theme={isDark ? 'dark' : 'light'} className="w-10 sm:w-16 md:w-20" />
+            <div className="flex items-center justify-center gap-2 sm:gap-3.5 mt-0.5 mb-5 max-w-full">
+              <TricolorBands direction="left" theme={isDark ? 'dark' : 'light'} className="w-7 sm:w-16 md:w-20" />
 
-              <span className="text-sm sm:text-base md:text-lg tracking-[0.2em] sm:tracking-[0.3em] uppercase font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel drop-shadow-xs whitespace-nowrap">
+              <span className="text-xs sm:text-base md:text-lg tracking-[0.14em] sm:tracking-[0.3em] uppercase font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel drop-shadow-xs whitespace-nowrap">
                 {siteInfo?.heroSubBadge || 'Pizzaria Napoletana'}
               </span>
 
-              <TricolorBands direction="right" theme={isDark ? 'dark' : 'light'} className="w-10 sm:w-16 md:w-20" />
+              <TricolorBands direction="right" theme={isDark ? 'dark' : 'light'} className="w-7 sm:w-16 md:w-20" />
             </div>
 
             {/* Subtitle */}
@@ -100,8 +100,8 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Coluna Direita: Foto inteira visível com efeito Reveal fixo ao rolar + Descrição do Cornicione logo abaixo */}
           <aside className="md:col-span-6 self-start w-full flex justify-center md:justify-end">
             <div className="w-full max-w-[540px] bg-white dark:bg-[#1B1815] border border-transparent dark:border-white/10 rounded-3xl overflow-clip transition-colors duration-200">
-              {/* Janela na proporção exata da foto (681x812) para visualizar toda a imagem sem cortes */}
-              <div className="relative w-full aspect-[681/812] overflow-clip rounded-3xl">
+              {/* Janela da foto com altura reduzida em 20% (681x650) mantendo o efeito Reveal */}
+              <div className="relative w-full aspect-[681/650] overflow-clip rounded-3xl">
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 -top-[100vh] -bottom-[100vh] overflow-clip isolate pointer-events-none motion-reduce:inset-0"
@@ -119,7 +119,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <span className="sr-only">Cornicione da pizza napolitana</span>
               </div>
 
-              <div className="p-6 sm:p-8 space-y-4 bg-white dark:bg-[#1B1815] border-t border-transparent dark:border-white/10 transition-colors duration-200">
+              <div className="px-5 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-4 space-y-2.5 bg-white dark:bg-[#1B1815] border-t border-transparent dark:border-white/10 transition-colors duration-200">
                 <h3 className="text-lg sm:text-xl font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel leading-snug text-center">
                   Você sabe oque é Cornicione?
                 </h3>

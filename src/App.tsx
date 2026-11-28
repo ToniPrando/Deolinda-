@@ -912,7 +912,7 @@ export default function App() {
       : DEFAULT_BACKGROUND_OPACITY;
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-white dark:bg-[#12100E] text-[#181513] dark:text-[#FAF7F2] font-sans selection:bg-[#C24D2C] selection:text-white transition-colors duration-200">
+    <div className="relative min-h-screen flex flex-col overflow-x-clip bg-white dark:bg-[#12100E] text-[#181513] dark:text-[#FAF7F2] font-sans selection:bg-[#C24D2C] selection:text-white transition-colors duration-200">
       {/* Global Site Background Photo Overlay (Controlled via Admin) */}
       {resolvedBackgroundUrl && resolvedBackgroundOpacity > 0 && (
         <div

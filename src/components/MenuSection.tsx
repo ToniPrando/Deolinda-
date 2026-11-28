@@ -278,7 +278,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.35 }}
-            className="grid grid-cols-1 md:grid-cols-2 auto-rows-fr gap-5 sm:gap-6 max-w-6xl mx-auto"
+            className="grid grid-cols-1 md:grid-cols-2 auto-rows-fr gap-[42px] sm:gap-[54px] lg:gap-[60px] max-w-6xl mx-auto"
           >
             {filteredItems.map((item, index) => (
               <motion.div

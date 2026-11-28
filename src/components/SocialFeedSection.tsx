@@ -41,7 +41,7 @@ export const SocialFeedSection: React.FC<SocialFeedSectionProps> = ({ posts }) =
   const animationDurationSeconds = Math.max(75, Math.round(basePosts.length * 10));
 
   return (
-    <section id="galeria" className="pt-8 sm:pt-12 pb-14 bg-transparent text-[#181513] dark:text-[#FAF7F2] border-t border-[#EADFCF] dark:border-white/10 scroll-mt-16 sm:scroll-mt-18 overflow-hidden transition-colors duration-200">
+    <section id="galeria" className="pt-0 sm:pt-1 pb-12 bg-transparent text-[#181513] dark:text-[#FAF7F2] scroll-mt-16 sm:scroll-mt-18 overflow-hidden transition-colors duration-200">
       {/* CSS do looping contínuo da direita para a esquerda */}
       <style>{`
         @keyframes marqueeScrollLeft {
@@ -63,10 +63,10 @@ export const SocialFeedSection: React.FC<SocialFeedSectionProps> = ({ posts }) =
         }
       `}</style>
 
-      <div className="w-full max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 sm:mb-8">
+      <div className="w-full max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8 mb-3 sm:mb-4">
         
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#F0EAE1] dark:border-white/10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-3 border-b border-[#F0EAE1] dark:border-white/10">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C24D2C]/10 dark:bg-[#E5A93C]/15 text-[#C24D2C] dark:text-[#E5A93C] text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-2 border border-[#C24D2C]/25 dark:border-[#E5A93C]/30">
               <Camera className="w-3.5 h-3.5 text-[#C24D2C] dark:text-[#E5A93C]" />
