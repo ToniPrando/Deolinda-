@@ -5,7 +5,8 @@ import {
   Facebook,
   MapPin,
   Sun,
-  Moon
+  Moon,
+  ShieldCheck
 } from 'lucide-react';
 import { SiteInfo } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -18,7 +19,7 @@ interface FooterProps {
   onNavigate?: (id: string, pathOverride?: string) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ siteInfo, customLogoUrl }) => {
+export const Footer: React.FC<FooterProps> = ({ siteInfo, customLogoUrl, onOpenAdmin }) => {
   const { theme, setTheme } = useTheme();
 
   return (
@@ -99,8 +100,8 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, customLogoUrl }) => {
             </span>
           </div>
 
-          {/* Centro: Seletor de Tema (Claro / Escuro) */}
-          <div className="order-1 md:order-2 flex items-center justify-center">
+          {/* Centro: Seletor de Tema (Claro / Escuro) e Acesso Área ADM */}
+          <div className="order-1 md:order-2 flex flex-wrap items-center justify-center gap-2.5">
             <div
               role="group"
               aria-label="Seletor de tema do site"
@@ -135,6 +136,18 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, customLogoUrl }) => {
                 <span>Escuro</span>
               </button>
             </div>
+
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                title="Acessar Área do Administrador"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#1C1815] hover:bg-[#F2ECE1] dark:hover:bg-[#26211D] text-[#5C554E] dark:text-[#C2B8AD] hover:text-[#C24D2C] dark:hover:text-[#E5A93C] border border-[#E0D5C3] dark:border-white/10 text-[11px] font-bold transition-colors shadow-2xs cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C24D2C] dark:text-[#E5A93C]" />
+                <span>Área ADM</span>
+              </button>
+            )}
           </div>
 
           {/* Lado Direito: Criado por TonIAep (Texto com link) */}
