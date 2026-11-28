@@ -27,38 +27,28 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, customLogoUrl }) => {
         
         {/* Main Center Block: Logo e Nome ao lado do Endereço, e Botões Sociais */}
         <div className="flex flex-col items-center justify-center text-center space-y-4 mb-8">
-          {/* Logo e Nome ao lado do Endereço */}
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-center">
-            {/* Brand Logo & Name (Sem borda amarela) */}
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-full bg-white dark:bg-[#1E1A17] flex items-center justify-center shadow-xs overflow-hidden p-0.5 shrink-0 border border-transparent dark:border-white/10">
-                <img
-                  src={customLogoUrl || "/deolinda_logo.png"}
-                  alt={siteInfo?.restaurantName || "Deolinda Logo"}
-                  className="w-full h-full object-contain"
-                  loading="eager"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="text-left">
-                <span className="font-serif-italian text-lg sm:text-xl font-bold text-[#181513] dark:text-[#FAF7F2] leading-tight block">
-                  {siteInfo?.restaurantName || 'Deolinda Pizzaria Napoletana'}
-                </span>
-              </div>
+          {/* Logo ao lado do Endereço */}
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-center">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white dark:bg-[#1E1A17] flex items-center justify-center shadow-sm overflow-hidden p-0.5 shrink-0 border border-[#EADFCF]/60 dark:border-white/10">
+              <img
+                src={customLogoUrl || "/deolinda_logo.png"}
+                alt={siteInfo?.restaurantName || "Deolinda Logo"}
+                className="w-full h-full object-contain"
+                loading="eager"
+                referrerPolicy="no-referrer"
+              />
             </div>
 
-            <span className="hidden sm:inline text-[#D5C9B8] dark:text-white/25">•</span>
-
-            {/* Endereço ao lado */}
-            <div className="text-center sm:text-left text-xs text-[#5C554E] dark:text-[#C2B8AD] space-y-0.5">
-              <p className="font-medium text-[#181513] dark:text-[#FAF7F2] flex items-center justify-center sm:justify-start gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#C24D2C] shrink-0" />
+            {/* Endereço ao lado (formatação ampliada) */}
+            <div className="text-center sm:text-left space-y-1">
+              <p className="font-serif-italian text-base sm:text-xl md:text-[22px] font-bold text-[#181513] dark:text-[#FAF7F2] flex items-center justify-center sm:justify-start gap-2 leading-snug">
+                <MapPin className="w-5 h-5 sm:w-[22px] sm:h-[22px] text-[#C24D2C] shrink-0" />
                 <span>
                   {siteInfo?.address || 'Rua Santa Cruz, 232'}, {siteInfo?.addressNeighborhood || 'Centro'} — {siteInfo?.addressCityState || 'Itu - SP'}
                 </span>
               </p>
               {siteInfo?.openingHoursSummary && (
-                <p className="text-[#7A7067] dark:text-[#9F958B] text-[11px] sm:pl-5">
+                <p className="text-[#5C554E] dark:text-[#C2B8AD] text-xs sm:text-sm md:text-[15px] font-medium sm:pl-7">
                   {siteInfo.openingHoursSummary}
                 </p>
               )}

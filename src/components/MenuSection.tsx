@@ -154,10 +154,9 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
       <div className="w-full max-w-[1550px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Title - Compacto para priorizar visualização da grade */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-20px' }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="text-center max-w-3xl mx-auto mb-3 sm:mb-4"
         >
           <h2 className="font-serif-italian text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#181513] dark:text-[#FAF7F2] leading-tight">
@@ -167,10 +166,9 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
 
         {/* Search and Single Category Dropdown Box - Centralizado na largura das 2 colunas */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-20px' }}
-          transition={{ duration: 0.4, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-30 max-w-6xl mx-auto bg-white dark:bg-[#1B1815] p-3 sm:p-4 rounded-2xl border border-[#E0D5C3] dark:border-white/10 shadow-xs mb-6 sm:mb-8"
         >
           <div className="flex flex-row gap-2.5 sm:gap-3 items-center justify-between">
@@ -273,26 +271,37 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
             </button>
           </motion.div>
         ) : (
-          <motion.div
+          <div
             key={`${selectedCategory}-${searchQuery ? 'search' : 'all'}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.35 }}
             className="grid grid-cols-1 md:grid-cols-2 auto-rows-fr gap-[42px] sm:gap-[54px] lg:gap-[60px] max-w-6xl mx-auto"
           >
-            {filteredItems.map((item, index) => (
-              <motion.div
-                key={item.id}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{
-                  duration: 0.5,
-                  ease: [0.22, 1, 0.36, 1],
-                  delay: Math.min((index % 4) * 0.05, 0.2)
-                }}
-                className="bg-white dark:bg-[#1B1815] rounded-2xl overflow-hidden border border-[#E0D5C3] dark:border-white/10 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-row items-stretch group will-change-transform hover:-translate-y-0.5 h-[196px] sm:h-[220px]"
-              >
+            {filteredItems.map((item, index) => {
+              const isAboveFold = index < 8;
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, y: 26 }}
+                  {...(isAboveFold
+                    ? {
+                        animate: { opacity: 1, y: 0 },
+                        transition: {
+                          duration: 0.55,
+                          ease: [0.16, 1, 0.3, 1],
+                          delay: 0.08 + index * 0.055
+                        }
+                      }
+                    : {
+                        whileInView: { opacity: 1, y: 0 },
+                        viewport: { once: true, amount: 0.08 },
+                        transition: {
+                          duration: 0.55,
+                          ease: [0.16, 1, 0.3, 1],
+                          delay: (index % 2) * 0.08
+                        }
+                      })}
+                  whileHover={{ y: -3, transition: { duration: 0.2, ease: 'easeOut' } }}
+                  className="bg-white dark:bg-[#1B1815] rounded-2xl overflow-hidden border border-[#E0D5C3] dark:border-white/10 shadow-xs hover:shadow-xl transition-[box-shadow,border-color,background-color] duration-300 flex flex-row items-stretch group will-change-[transform,opacity] h-[196px] sm:h-[220px]"
+                >
                 {/* Esquerda: Informações do Item + Preço e Botão WhatsApp abaixo do texto */}
                 <div className="p-3.5 sm:p-5 flex flex-col flex-1 min-w-0 justify-between gap-2 overflow-hidden">
                   <div className="min-w-0">
@@ -361,8 +370,9 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                   />
                 </div>
               </motion.div>
-            ))}
-          </motion.div>
+              );
+            })}
+          </div>
         )}
 
       </div>
