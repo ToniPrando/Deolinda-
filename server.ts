@@ -198,6 +198,7 @@ interface InternalDatabase {
   menuCategories?: any[];
   siteInfo?: any;
   customLogo?: string | null;
+  customLogoScale?: number;
   customEmblem?: string | null;
   customEmblemEnabled?: boolean;
   adminPasswordHash?: string;
@@ -597,6 +598,7 @@ function initDatabase() {
           menuCategories: Array.isArray(parsed.menuCategories) ? parsed.menuCategories : undefined,
           siteInfo: parsed.siteInfo || undefined,
           customLogo: parsed.customLogo !== undefined ? parsed.customLogo : null,
+          customLogoScale: typeof parsed.customLogoScale === "number" ? Math.max(50, Math.min(200, Math.round(parsed.customLogoScale))) : 100,
           customEmblem: parsed.customEmblem !== undefined ? parsed.customEmblem : null,
           customEmblemEnabled: parsed.customEmblemEnabled !== undefined ? parsed.customEmblemEnabled : true,
           adminPasswordHash,
@@ -1079,18 +1081,46 @@ function sendCachedJson(res: Response, cacheKey: string, computePayload: () => u
   return res.status(200).send(serialized);
 }
 
+function normalizeServerLogoScale(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 100;
+  return Math.max(50, Math.min(200, Math.round(n)));
+}
+
 // Custom Header Logo API
 app.get("/api/settings/logo", (_req, res) => {
   try {
-    return sendCachedJson(res, "logo", () => ({ logoUrl: db.customLogo || null }));
+    return sendCachedJson(res, "logo", () => ({
+      logoUrl: db.customLogo || null,
+      logoScale: normalizeServerLogoScale(db.customLogoScale)
+    }));
   } catch {
-    return res.json({ logoUrl: null });
+    return res.json({ logoUrl: null, logoScale: 100 });
   }
 });
 
 app.post("/api/settings/logo", requireAdmin, async (req, res) => {
   try {
-    const { imageBase64, logoUrl } = req.body || {};
+    const { imageBase64, logoUrl, logoScale } = req.body || {};
+
+    if (logoScale !== undefined) {
+      db.customLogoScale = normalizeServerLogoScale(logoScale);
+    }
+
+    const scaleOnlyUpdate =
+      imageBase64 === undefined &&
+      logoUrl === undefined &&
+      logoScale !== undefined;
+
+    if (scaleOnlyUpdate) {
+      invalidateSettingsCache("logo");
+      saveDatabase();
+      return res.json({
+        success: true,
+        logoUrl: db.customLogo || null,
+        logoScale: normalizeServerLogoScale(db.customLogoScale)
+      });
+    }
 
     if (typeof imageBase64 === "string" && imageBase64.trim()) {
       const normalizedBase64 = imageBase64.startsWith("data:image/")
@@ -1105,7 +1135,11 @@ app.post("/api/settings/logo", requireAdmin, async (req, res) => {
       db.customLogo = publicUrl;
       invalidateSettingsCache("logo");
       saveDatabase();
-      return res.json({ success: true, logoUrl: publicUrl });
+      return res.json({
+        success: true,
+        logoUrl: publicUrl,
+        logoScale: normalizeServerLogoScale(db.customLogoScale)
+      });
     } else if (typeof logoUrl === "string" && logoUrl.trim()) {
       if (!isSafeImageReference(logoUrl)) {
         return res.status(400).json({ error: "URL de imagem inválida." });
@@ -1113,12 +1147,20 @@ app.post("/api/settings/logo", requireAdmin, async (req, res) => {
       db.customLogo = logoUrl.trim();
       invalidateSettingsCache("logo");
       saveDatabase();
-      return res.json({ success: true, logoUrl: db.customLogo });
+      return res.json({
+        success: true,
+        logoUrl: db.customLogo,
+        logoScale: normalizeServerLogoScale(db.customLogoScale)
+      });
     } else {
       db.customLogo = null;
       invalidateSettingsCache("logo");
       saveDatabase();
-      return res.json({ success: true, logoUrl: null });
+      return res.json({
+        success: true,
+        logoUrl: null,
+        logoScale: normalizeServerLogoScale(db.customLogoScale)
+      });
     }
   } catch (error: any) {
     const status = typeof error?.statusCode === "number" ? error.statusCode : 500;

@@ -118,11 +118,21 @@ async function setDocWithTimeout(docRef: any, data: any, options?: { merge?: boo
   await Promise.race([writePromise, timeoutPromise]);
 }
 
+export const DEFAULT_LOGO_SCALE = 100;
+export const MIN_LOGO_SCALE = 50;
+export const MAX_LOGO_SCALE = 200;
+
+export function normalizeLogoScale(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_LOGO_SCALE;
+  return Math.max(MIN_LOGO_SCALE, Math.min(MAX_LOGO_SCALE, Math.round(num)));
+}
+
 /**
- * Saves the custom brand logo to Cloud Firestore.
+ * Saves the custom brand logo (and optionally its scale) to Cloud Firestore.
  * Broadcasts in real-time across all connected devices and browsers.
  */
-export async function saveLogoToFirestore(logoUrl: string | null): Promise<void> {
+export async function saveLogoToFirestore(logoUrl: string | null, logoScale?: number): Promise<void> {
   let finalLogoUrl = logoUrl;
   if (finalLogoUrl && finalLogoUrl.startsWith('data:image/')) {
     finalLogoUrl = await compressBrandImageForFirestore(finalLogoUrl, 360000);
@@ -131,18 +141,24 @@ export async function saveLogoToFirestore(logoUrl: string | null): Promise<void>
     }
   }
 
+  const normalizedScale = logoScale !== undefined ? normalizeLogoScale(logoScale) : undefined;
+
   let firestoreSaved = false;
   let serverSaved = false;
   let firestoreError: any = null;
 
   try {
     const brandDocRef = doc(db, 'settings', 'brand');
-    await setDocWithTimeout(brandDocRef, {
+    const payload: Record<string, any> = {
       logoUrl: finalLogoUrl || null,
       updatedAt: new Date().toISOString(),
       type: 'logo',
       _serverTimestamp: serverTimestamp()
-    }, { merge: true });
+    };
+    if (normalizedScale !== undefined) {
+      payload.logoScale = normalizedScale;
+    }
+    await setDocWithTimeout(brandDocRef, payload, { merge: true });
     firestoreSaved = true;
     console.log('[Firestore] Brand logo saved to Cloud Firestore successfully:', finalLogoUrl ? 'Custom Logo' : 'Reset to Default');
   } catch (error: any) {
@@ -152,10 +168,14 @@ export async function saveLogoToFirestore(logoUrl: string | null): Promise<void>
 
   // Always synchronize with backend API
   try {
+    const bodyPayload: Record<string, any> = { logoUrl: finalLogoUrl };
+    if (normalizedScale !== undefined) {
+      bodyPayload.logoScale = normalizedScale;
+    }
     const resp = await fetch('/api/settings/logo', {
       method: 'POST',
       headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ logoUrl: finalLogoUrl })
+      body: JSON.stringify(bodyPayload)
     });
     if (resp.status === 401) notifyAdminUnauthorized();
     serverSaved = resp.ok;
@@ -168,6 +188,9 @@ export async function saveLogoToFirestore(logoUrl: string | null): Promise<void>
   } else {
     try { localStorage.removeItem('deolinda_custom_logo'); } catch {}
   }
+  if (normalizedScale !== undefined) {
+    safeSetLocalStorage('deolinda_custom_logo_scale', String(normalizedScale));
+  }
 
   recordCloudSyncStatus({
     firestoreSaved,
@@ -177,6 +200,55 @@ export async function saveLogoToFirestore(logoUrl: string | null): Promise<void>
 
   if ((firestoreError && isFatalFirestoreError(firestoreError)) || (!firestoreSaved && !serverSaved)) {
     throw formatPersistenceError('salvar a logomarca', firestoreError);
+  }
+}
+
+/**
+ * Saves only the logo display scale percentage (50–200%) to Cloud Firestore without altering logoUrl.
+ */
+export async function saveLogoScaleToFirestore(logoScale: number): Promise<void> {
+  const normalizedScale = normalizeLogoScale(logoScale);
+
+  let firestoreSaved = false;
+  let serverSaved = false;
+  let firestoreError: any = null;
+
+  try {
+    const brandDocRef = doc(db, 'settings', 'brand');
+    await setDocWithTimeout(brandDocRef, {
+      logoScale: normalizedScale,
+      updatedAt: new Date().toISOString(),
+      _serverTimestamp: serverTimestamp()
+    }, { merge: true });
+    firestoreSaved = true;
+    console.log('[Firestore] Brand logo scale saved to Cloud Firestore successfully:', normalizedScale);
+  } catch (error: any) {
+    firestoreError = error;
+    console.warn('[Firestore] Notice while saving logo scale to Firestore:', error?.message || error);
+  }
+
+  try {
+    const resp = await fetch('/api/settings/logo', {
+      method: 'POST',
+      headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ logoScale: normalizedScale })
+    });
+    if (resp.status === 401) notifyAdminUnauthorized();
+    serverSaved = resp.ok;
+  } catch (backendErr) {
+    console.warn('[Backend] Logo scale sync fallback:', backendErr);
+  }
+
+  safeSetLocalStorage('deolinda_custom_logo_scale', String(normalizedScale));
+
+  recordCloudSyncStatus({
+    firestoreSaved,
+    serverSaved,
+    errorMessage: firestoreError ? (firestoreError?.message || String(firestoreError)) : undefined
+  });
+
+  if ((firestoreError && isFatalFirestoreError(firestoreError)) || (!firestoreSaved && !serverSaved)) {
+    throw formatPersistenceError('salvar o tamanho do logotipo', firestoreError);
   }
 }
 
@@ -317,10 +389,10 @@ export async function getEmblemFromFirestore(): Promise<{ emblemUrl: string | nu
 }
 
 /**
- * Subscribes to real-time custom brand settings (both primary logo and attached emblem)
+ * Subscribes to real-time custom brand settings (primary logo, logo scale, and attached emblem)
  */
 export function subscribeToBrandSettings(
-  onUpdate: (settings: { logoUrl: string | null; emblemUrl: string | null; emblemEnabled: boolean }) => void,
+  onUpdate: (settings: { logoUrl: string | null; logoScale: number; emblemUrl: string | null; emblemEnabled: boolean }) => void,
   onError?: (error: Error) => void
 ): () => void {
   try {
@@ -331,11 +403,12 @@ export function subscribeToBrandSettings(
         if (docSnap.exists()) {
           const data = docSnap.data();
           const logo = (data && typeof data.logoUrl === 'string') ? data.logoUrl : null;
+          const logoScale = normalizeLogoScale(data?.logoScale);
           const emblem = (data && typeof data.emblemUrl === 'string') ? data.emblemUrl : null;
           const enabled = data && data.emblemEnabled !== undefined ? Boolean(data.emblemEnabled) : true;
-          onUpdate({ logoUrl: logo, emblemUrl: emblem, emblemEnabled: enabled });
+          onUpdate({ logoUrl: logo, logoScale, emblemUrl: emblem, emblemEnabled: enabled });
         } else {
-          onUpdate({ logoUrl: null, emblemUrl: null, emblemEnabled: true });
+          onUpdate({ logoUrl: null, logoScale: DEFAULT_LOGO_SCALE, emblemUrl: null, emblemEnabled: true });
         }
       },
       (err) => {
@@ -1690,6 +1763,7 @@ export type SaveQueueTaskType =
   | 'site_info' 
   | 'emblem' 
   | 'logo' 
+  | 'logo_scale'
   | 'admin_password'
   | 'gallery_posts';
 
@@ -1893,18 +1967,37 @@ export function enqueueSiteInfoSave(info: SiteInfo): void {
 /**
  * Optimistically saves logo and enqueues background sync.
  */
-export function enqueueLogoSave(logoUrl: string | null): void {
+export function enqueueLogoSave(logoUrl: string | null, logoScale?: number): void {
   if (logoUrl) {
     safeSetLocalStorage('deolinda_custom_logo', logoUrl);
   } else {
     try { localStorage.removeItem('deolinda_custom_logo'); } catch {}
+  }
+  if (logoScale !== undefined) {
+    safeSetLocalStorage('deolinda_custom_logo_scale', String(normalizeLogoScale(logoScale)));
   }
 
   saveQueue.enqueue({
     id: 'logo_sync',
     type: 'logo',
     execute: async () => {
-      await saveLogoToFirestore(logoUrl);
+      await saveLogoToFirestore(logoUrl, logoScale);
+    }
+  });
+}
+
+/**
+ * Optimistically saves logo scale and enqueues background sync.
+ */
+export function enqueueLogoScaleSave(logoScale: number): void {
+  const normalizedScale = normalizeLogoScale(logoScale);
+  safeSetLocalStorage('deolinda_custom_logo_scale', String(normalizedScale));
+
+  saveQueue.enqueue({
+    id: 'logo_scale_sync',
+    type: 'logo_scale',
+    execute: async () => {
+      await saveLogoScaleToFirestore(normalizedScale);
     }
   });
 }

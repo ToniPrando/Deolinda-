@@ -1,30 +1,41 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  X, 
-  Upload, 
-  Image as ImageIcon, 
-  CheckCircle2, 
-  AlertCircle, 
-  RefreshCw, 
-  Sparkles, 
-  Trash2, 
+import {
+  X,
+  Upload,
+  Image as ImageIcon,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  Sparkles,
+  Trash2,
   FolderOpen,
   ClipboardPaste,
-  Eye,
-  EyeOff,
-  Layers
+  Minus,
+  Plus,
+  RotateCcw,
+  Maximize2
 } from 'lucide-react';
-import { saveLogoToFirestore, saveEmblemToFirestore, getLastCloudSyncStatus } from '../services/firebaseService';
+import {
+  saveLogoToFirestore,
+  saveLogoScaleToFirestore,
+  getLastCloudSyncStatus,
+  DEFAULT_LOGO_SCALE,
+  MIN_LOGO_SCALE,
+  MAX_LOGO_SCALE,
+  normalizeLogoScale
+} from '../services/firebaseService';
 import { compressBrandImageForFirestore } from '../utils/imageCompressor';
 
 interface LogoUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentLogoUrl: string | null;
+  currentLogoScale?: number;
   currentEmblemUrl?: string | null;
   isEmblemEnabled?: boolean;
   initialTab?: 'logo' | 'emblem';
   onLogoUpdated: (newLogoUrl: string | null, options?: { skipCloudSync?: boolean }) => void;
+  onLogoScaleUpdated?: (newScale: number, options?: { skipCloudSync?: boolean }) => void;
   onEmblemUpdated?: (newEmblemUrl: string | null, enabled?: boolean, options?: { skipCloudSync?: boolean }) => void;
 }
 
@@ -32,56 +43,35 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
   isOpen,
   onClose,
   currentLogoUrl,
-  currentEmblemUrl = null,
-  isEmblemEnabled = true,
-  initialTab = 'logo',
+  currentLogoScale = DEFAULT_LOGO_SCALE,
   onLogoUpdated,
-  onEmblemUpdated
+  onLogoScaleUpdated
 }) => {
-  const [activeTab, setActiveTab] = useState<'logo' | 'emblem'>('logo');
-
-  // --- LOGO TAB STATE ---
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [logoUrlInput, setLogoUrlInput] = useState('');
   const [logoFileDetails, setLogoFileDetails] = useState<{ name: string; size: string } | null>(null);
-
-  // --- EMBLEM TAB STATE ---
-  const [emblemPreviewUrl, setEmblemPreviewUrl] = useState<string | null>(null);
-  const [emblemBase64, setEmblemBase64] = useState<string | null>(null);
-  const [emblemUrlInput, setEmblemUrlInput] = useState('');
-  const [emblemEnabled, setEmblemEnabled] = useState(true);
-  const [emblemFileDetails, setEmblemFileDetails] = useState<{ name: string; size: string } | null>(null);
+  const [logoScale, setLogoScale] = useState<number>(DEFAULT_LOGO_SCALE);
 
   const [dragActive, setDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync initial state when modal opens
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab);
-      
-      // Logo tab sync
       setLogoPreviewUrl(currentLogoUrl || null);
       setLogoBase64(null);
       setLogoUrlInput('');
       setLogoFileDetails(null);
-
-      // Emblem tab sync
-      setEmblemPreviewUrl(currentEmblemUrl || null);
-      setEmblemBase64(null);
-      setEmblemUrlInput('');
-      setEmblemEnabled(isEmblemEnabled !== false);
-      setEmblemFileDetails(null);
-
+      setLogoScale(normalizeLogoScale(currentLogoScale));
       setErrorMessage(null);
       setSuccessMessage(null);
     }
-  }, [isOpen, currentLogoUrl, currentEmblemUrl, isEmblemEnabled, initialTab]);
+  }, [isOpen, currentLogoUrl, currentLogoScale]);
 
   // Support paste from clipboard (Ctrl+V / Cmd+V)
   useEffect(() => {
@@ -105,7 +95,7 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [isOpen, activeTab]);
+  }, [isOpen]);
 
   // Support closing modal with Escape key
   useEffect(() => {
@@ -146,15 +136,9 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
     const reader = new FileReader();
     reader.onload = (e) => {
       const result = e.target?.result as string;
-      if (activeTab === 'logo') {
-        setLogoPreviewUrl(result);
-        setLogoBase64(result);
-        setLogoFileDetails(details);
-      } else {
-        setEmblemPreviewUrl(result);
-        setEmblemBase64(result);
-        setEmblemFileDetails(details);
-      }
+      setLogoPreviewUrl(result);
+      setLogoBase64(result);
+      setLogoFileDetails(details);
     };
     reader.onerror = () => {
       setErrorMessage('Erro ao ler o arquivo selecionado.');
@@ -190,7 +174,7 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
     }
   };
 
-  const optimizeImage = async (dataUrl: string, _maxDim = 450): Promise<string> => {
+  const optimizeImage = async (dataUrl: string): Promise<string> => {
     try {
       return await compressBrandImageForFirestore(dataUrl, 380000);
     } catch {
@@ -198,10 +182,27 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
     }
   };
 
-  // --- SAVE LOGO ---
+  const normalizedInitialScale = normalizeLogoScale(currentLogoScale);
+  const hasNewImage = Boolean(logoBase64 || logoUrlInput.trim());
+  const hasScaleChanged = logoScale !== normalizedInitialScale;
+  const canApply = hasNewImage || hasScaleChanged;
+
+  const handleDecreaseScale = () => {
+    setLogoScale((prev) => normalizeLogoScale(prev - 10));
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  };
+
+  const handleIncreaseScale = () => {
+    setLogoScale((prev) => normalizeLogoScale(prev + 10));
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  };
+
+  // --- SAVE LOGO AND/OR SIZE ---
   const handleSaveLogo = async () => {
-    if (!logoBase64 && !logoUrlInput.trim()) {
-      setErrorMessage('Por favor, selecione uma imagem ou informe um link válido antes de salvar.');
+    if (!canApply) {
+      setErrorMessage('Selecione uma nova imagem, informe um link válido ou ajuste o tamanho do logotipo.');
       return;
     }
 
@@ -209,49 +210,67 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
     setErrorMessage(null);
 
     try {
-      let finalLogoUrl = logoUrlInput.trim() || logoBase64;
-      if (logoBase64) {
-        finalLogoUrl = await optimizeImage(logoBase64, 450);
-      }
+      if (hasNewImage) {
+        let finalLogoUrl = logoUrlInput.trim() || logoBase64;
+        if (logoBase64) {
+          finalLogoUrl = await optimizeImage(logoBase64);
+        }
 
-      await saveLogoToFirestore(finalLogoUrl);
-      const syncStatus = getLastCloudSyncStatus();
-      onLogoUpdated(finalLogoUrl, { skipCloudSync: true });
+        await saveLogoToFirestore(finalLogoUrl, logoScale);
+        const syncStatus = getLastCloudSyncStatus();
+        onLogoUpdated(finalLogoUrl, { skipCloudSync: true });
+        onLogoScaleUpdated?.(logoScale, { skipCloudSync: true });
 
-      if (syncStatus.firestoreSaved) {
-        setSuccessMessage('Logotipo enviado e salvo com sucesso no Firestore!');
-        setTimeout(() => {
-          onClose();
-        }, 1200);
+        if (syncStatus.firestoreSaved) {
+          setSuccessMessage('Logotipo e tamanho salvos com sucesso no Firestore!');
+          setTimeout(() => {
+            onClose();
+          }, 1100);
+        } else {
+          setErrorMessage('Logotipo salvo no servidor, porém o Firestore não confirmou o envio. Tente novamente.');
+        }
       } else {
-        setErrorMessage('Logotipo salvo no servidor, porém o Firestore não confirmou o envio. Tente novamente.');
+        await saveLogoScaleToFirestore(logoScale);
+        const syncStatus = getLastCloudSyncStatus();
+        onLogoScaleUpdated?.(logoScale, { skipCloudSync: true });
+
+        if (syncStatus.firestoreSaved) {
+          setSuccessMessage(`Tamanho do logotipo (${logoScale}%) salvo com sucesso no Firestore!`);
+          setTimeout(() => {
+            onClose();
+          }, 1100);
+        } else {
+          setErrorMessage('Tamanho salvo no servidor, porém o Firestore não confirmou o envio. Tente novamente.');
+        }
       }
     } catch (err: any) {
       console.error('Error saving logo:', err);
-      setErrorMessage(err?.message || 'Erro ao salvar o logotipo no Firestore. Tente novamente.');
+      setErrorMessage(err?.message || 'Erro ao salvar as alterações no Firestore. Tente novamente.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // --- RESET LOGO ---
+  // --- RESET LOGO & SCALE ---
   const handleResetLogo = async () => {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      await saveLogoToFirestore(null);
+      await saveLogoToFirestore(null, DEFAULT_LOGO_SCALE);
       const syncStatus = getLastCloudSyncStatus();
 
       onLogoUpdated(null, { skipCloudSync: true });
+      onLogoScaleUpdated?.(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
       setLogoPreviewUrl(null);
       setLogoBase64(null);
       setLogoUrlInput('');
       setLogoFileDetails(null);
+      setLogoScale(DEFAULT_LOGO_SCALE);
       if (syncStatus.firestoreSaved) {
-        setSuccessMessage('Logotipo padrão restaurado e salvo no Firestore!');
+        setSuccessMessage('Logotipo e tamanho padrão restaurados no Firestore!');
         setTimeout(() => {
           onClose();
-        }, 1200);
+        }, 1100);
       } else {
         setErrorMessage('Logotipo restaurado localmente, mas o Firestore não confirmou o envio.');
       }
@@ -262,76 +281,11 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
     }
   };
 
-  // --- SAVE EMBLEM ---
-  const handleSaveEmblem = async () => {
-    if (!emblemBase64 && !emblemUrlInput.trim() && !emblemPreviewUrl) {
-      setErrorMessage('Por favor, selecione uma imagem ou link para o emblema anexo.');
-      return;
-    }
-
-    setIsLoading(true);
-    setErrorMessage(null);
-
-    try {
-      let finalEmblemUrl = emblemUrlInput.trim() || emblemBase64 || emblemPreviewUrl;
-      if (emblemBase64) {
-        finalEmblemUrl = await optimizeImage(emblemBase64, 600);
-      }
-
-      await saveEmblemToFirestore(finalEmblemUrl, emblemEnabled);
-      const syncStatus = getLastCloudSyncStatus();
-
-      if (onEmblemUpdated) {
-        onEmblemUpdated(finalEmblemUrl, emblemEnabled, { skipCloudSync: true });
-      }
-      if (syncStatus.firestoreSaved) {
-        setSuccessMessage('Imagem anexa enviada e salva com sucesso no Firestore!');
-        setTimeout(() => {
-          onClose();
-        }, 1200);
-      } else {
-        setErrorMessage('Imagem salva no servidor, mas o Firestore não confirmou o envio.');
-      }
-    } catch (err: any) {
-      console.error('Error saving emblem:', err);
-      setErrorMessage(err?.message || 'Erro ao salvar a imagem anexa no Firestore. Tente novamente.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // --- REMOVE / RESET EMBLEM ---
-  const handleRemoveEmblem = async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      await saveEmblemToFirestore(null, false);
-      const syncStatus = getLastCloudSyncStatus();
-
-      if (onEmblemUpdated) {
-        onEmblemUpdated(null, false, { skipCloudSync: true });
-      }
-      setEmblemPreviewUrl(null);
-      setEmblemBase64(null);
-      setEmblemUrlInput('');
-      setEmblemFileDetails(null);
-      if (syncStatus.firestoreSaved) {
-        setSuccessMessage('Imagem anexa removida e atualizada com sucesso no Firestore.');
-        setTimeout(() => {
-          onClose();
-        }, 1200);
-      } else {
-        setErrorMessage('Imagem removida localmente, mas o Firestore não confirmou.');
-      }
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Erro ao remover a imagem anexa no Firestore.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const displayedPreviewSrc = logoPreviewUrl || '/deolinda_logo.png';
+  const previewPixelSize = Math.round(76 * (logoScale / 100));
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
       onClick={onClose}
     >
@@ -349,7 +303,7 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
         }}
       />
 
-      <div 
+      <div
         className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto bg-[#181513] border-2 border-[#E5A93C]/50 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] text-[#FAF7F2] p-5 sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
@@ -381,41 +335,12 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
           </button>
         </div>
 
-        {/* Tabs Bar */}
-        <div className="mt-4 flex p-1 bg-white/5 border border-white/10 rounded-2xl gap-1 relative z-10">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('logo');
-              setErrorMessage(null);
-              setSuccessMessage(null);
-            }}
-            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-              activeTab === 'logo'
-                ? 'bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] text-white shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
+        {/* Active Section Header Button (Logotipo Principal Circular) */}
+        <div className="mt-4 flex p-1 bg-white/5 border border-white/10 rounded-2xl relative z-10">
+          <div className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] text-white shadow-md flex items-center justify-center gap-2">
             <ImageIcon className="w-3.5 h-3.5" />
             <span>1. Logotipo Principal (Circular)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('emblem');
-              setErrorMessage(null);
-              setSuccessMessage(null);
-            }}
-            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-              activeTab === 'emblem'
-                ? 'bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] text-white shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>2. Imagem Anexa (Ao lado & Embaixo)</span>
-          </button>
+          </div>
         </div>
 
         {/* Alerts */}
@@ -433,402 +358,225 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* TAB 1: LOGOTIPO PRINCIPAL (CIRCULAR) */}
-        {/* ========================================================= */}
-        {activeTab === 'logo' && (
-          <div className="mt-4 space-y-4 relative z-10">
-            <p className="text-xs text-white/70 leading-relaxed bg-white/5 p-3 rounded-xl border border-white/10">
-              Altera a insígnia circular oficial da Pizzaria Deolinda exibida no topo do cabeçalho, no banner principal e nos documentos.
-            </p>
+        {/* LOGOTIPO PRINCIPAL (CIRCULAR) + FERRAMENTA DE TAMANHO */}
+        <div className="mt-4 space-y-4 relative z-10">
+          <p className="text-xs text-white/70 leading-relaxed bg-white/5 p-3 rounded-xl border border-white/10">
+            Altera a insígnia circular oficial da Pizzaria Deolinda e ajusta o tamanho de exibição no site.
+          </p>
 
-            {/* Drop & Select Area */}
-            <div
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-2xl p-5 text-center transition-all duration-200 flex flex-col items-center justify-center gap-3 ${
-                dragActive 
-                  ? 'border-[#E5A93C] bg-[#E5A93C]/15 scale-[1.01]' 
-                  : 'border-white/20 bg-white/[0.03] hover:border-[#E5A93C]/60 hover:bg-white/[0.06]'
-              }`}
-            >
-              {logoPreviewUrl ? (
-                <div className="flex flex-col items-center gap-3">
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#0D0B0A] border-2 border-[#E5A93C]/60 p-2 flex items-center justify-center overflow-hidden shadow-2xl relative">
-                    <img
-                      src={logoPreviewUrl}
-                      alt="Prévia do logotipo"
-                      className="w-full h-full object-contain filter drop-shadow-md"
-                    />
-                  </div>
-
-                  <div className="text-center">
-                    <span className="text-xs text-[#E5A93C] font-bold block">
-                      {logoBase64 ? '✨ Nova imagem carregada e pronta para aplicar!' : 'Logotipo atual em exibição'}
-                    </span>
-                    {logoFileDetails && (
-                      <span className="text-[11px] text-white/70 block mt-0.5 font-mono">
-                        {logoFileDetails.name} ({logoFileDetails.size})
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenFilePicker}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[#FAF7F2] text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-sm active:scale-95"
-                  >
-                    <FolderOpen className="w-4 h-4 text-[#E5A93C]" />
-                    <span>Escolher outro arquivo do computador</span>
-                  </button>
+          {/* Drop & Select Area with Live Scaled Preview */}
+          <div
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-2xl p-5 text-center transition-all duration-200 flex flex-col items-center justify-center gap-3 ${
+              dragActive
+                ? 'border-[#E5A93C] bg-[#E5A93C]/15 scale-[1.01]'
+                : 'border-white/20 bg-white/[0.03] hover:border-[#E5A93C]/60 hover:bg-white/[0.06]'
+            }`}
+          >
+            <div className="flex flex-col items-center gap-3 w-full">
+              <div className="w-full min-h-[120px] flex items-center justify-center py-1">
+                <div
+                  style={{ width: `${previewPixelSize}px`, height: `${previewPixelSize}px` }}
+                  className="rounded-full bg-[#0D0B0A] border-2 border-[#E5A93C]/60 p-2 flex items-center justify-center overflow-hidden shadow-2xl transition-all duration-200 shrink-0"
+                >
+                  <img
+                    src={displayedPreviewSrc}
+                    alt="Prévia do logotipo"
+                    className="w-full h-full object-contain filter drop-shadow-md"
+                  />
                 </div>
-              ) : (
-                <div className="flex flex-col items-center gap-2.5 py-2">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#C24D2C]/30 to-[#8C2A12]/30 border border-[#E5A93C]/40 flex items-center justify-center text-[#E5A93C] shadow-lg">
-                    <Upload className="w-6 h-6 text-[#E5A93C]" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-white">
-                      Arraste o arquivo aqui ou clique abaixo
-                    </p>
-                    <p className="text-xs text-white/60 mt-0.5">
-                      PNG (fundo transparente recomendado), JPG, WebP ou SVG
-                    </p>
-                  </div>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={handleOpenFilePicker}
-                    className="mt-1 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] hover:brightness-110 active:scale-95 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-[#C24D2C]/40 transition-all cursor-pointer"
-                  >
-                    <FolderOpen className="w-4 h-4" />
-                    <span>Selecionar Imagem do Computador</span>
-                  </button>
+              <div className="text-center">
+                <span className="text-xs text-[#E5A93C] font-bold block">
+                  {logoBase64
+                    ? '✨ Nova imagem carregada e pronta para aplicar!'
+                    : logoPreviewUrl
+                      ? `Logotipo atual em exibição (${logoScale}%)`
+                      : `Logotipo padrão em exibição (${logoScale}%)`}
+                </span>
+                {logoFileDetails && (
+                  <span className="text-[11px] text-white/70 block mt-0.5 font-mono">
+                    {logoFileDetails.name} ({logoFileDetails.size})
+                  </span>
+                )}
+              </div>
 
-                  <p className="text-[11px] text-white/40 flex items-center gap-1.5">
-                    <ClipboardPaste className="w-3.5 h-3.5 text-[#E5A93C]" />
-                    <span>Dica: cole direto com <strong>Ctrl + V</strong></span>
-                  </p>
-                </div>
-              )}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenFilePicker}
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[#FAF7F2] text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <FolderOpen className="w-4 h-4 text-[#E5A93C]" />
+                  <span>{logoPreviewUrl ? 'Escolher outro arquivo' : 'Selecionar Imagem do Computador'}</span>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-white/40 flex items-center gap-1.5">
+                <ClipboardPaste className="w-3.5 h-3.5 text-[#E5A93C]" />
+                <span>Arraste aqui ou cole direto com <strong>Ctrl + V</strong> (PNG, JPG, WebP ou SVG)</span>
+              </p>
             </div>
+          </div>
 
-            {/* Direct URL Alternative */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-white/80 flex items-center justify-between">
-                <span>Ou cole o link direto da imagem (URL)</span>
-                <ImageIcon className="w-3.5 h-3.5 text-[#E5A93C]" />
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="https://exemplo.com/logotipo.png"
-                  value={logoUrlInput}
-                  onChange={(e) => {
-                    setLogoUrlInput(e.target.value);
-                    if (e.target.value.startsWith('http')) {
-                      setLogoPreviewUrl(e.target.value);
-                      setLogoBase64(null);
-                    }
-                  }}
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-[#E5A93C] transition-colors"
-                />
-                {logoUrlInput.trim() && (
+          {/* Ferramenta para Aumentar e Diminuir o Tamanho do Logo */}
+          <div className="p-4 rounded-2xl bg-white/[0.04] border border-[#E5A93C]/35 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Maximize2 className="w-4 h-4 text-[#E5A93C]" />
+                <span className="text-xs font-bold text-white">
+                  Tamanho do Logotipo
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#E5A93C]/20 border border-[#E5A93C]/40 text-[#E5A93C] text-xs font-bold tabular-nums">
+                  {logoScale}%
+                </span>
+                {logoScale !== DEFAULT_LOGO_SCALE && (
                   <button
                     type="button"
                     onClick={() => {
-                      setLogoPreviewUrl(logoUrlInput.trim());
-                      setLogoBase64(null);
+                      setLogoScale(DEFAULT_LOGO_SCALE);
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
                     }}
-                    className="px-3 py-2 bg-white/10 hover:bg-white/20 text-xs text-[#E5A93C] font-semibold rounded-xl border border-white/20 cursor-pointer"
+                    className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                    title="Voltar para 100%"
                   >
-                    Ver Prévia
+                    <RotateCcw className="w-3 h-3" />
+                    <span>100%</span>
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={handleResetLogo}
-                disabled={isLoading}
-                className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-rose-950/40 text-white/60 hover:text-rose-300 border border-transparent hover:border-rose-500/30 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                onClick={handleDecreaseScale}
+                disabled={logoScale <= MIN_LOGO_SCALE || isLoading}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-[#C24D2C]/80 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
+                title="Diminuir tamanho do logotipo"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Restaurar Padrão</span>
+                <Minus className="w-3.5 h-3.5" />
+                <span>Diminuir</span>
               </button>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isLoading}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium transition-colors cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveLogo}
-                  disabled={isLoading || (!logoBase64 && !logoUrlInput.trim())}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#C24D2C] via-[#D95F38] to-[#E5A93C] text-white text-xs font-bold shadow-xl shadow-[#C24D2C]/40 hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  {isLoading ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Salvando no Firestore...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Aplicar Logotipo</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+              <input
+                type="range"
+                min={MIN_LOGO_SCALE}
+                max={MAX_LOGO_SCALE}
+                step={5}
+                value={logoScale}
+                onChange={(e) => {
+                  setLogoScale(normalizeLogoScale(e.target.value));
+                  setErrorMessage(null);
+                  setSuccessMessage(null);
+                }}
+                aria-label="Tamanho do logotipo em porcentagem"
+                className="flex-1 accent-[#E5A93C] cursor-pointer h-2 bg-white/15 rounded-lg"
+              />
 
-        {/* ========================================================= */}
-        {/* TAB 2: IMAGEM ANEXA (AO LADO DO CABEÇALHO & EMBAIXO NO HERO) */}
-        {/* ========================================================= */}
-        {activeTab === 'emblem' && (
-          <div className="mt-4 space-y-4 relative z-10">
-            <div className="bg-[#FAF7F2]/10 p-3.5 rounded-2xl border border-[#E5A93C]/30 text-xs text-white/85 space-y-1">
-              <p className="font-bold text-[#E5A93C] flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#E5A93C]" />
-                Ferramenta de Imagem Anexa:
-              </p>
-              <p className="leading-relaxed">
-                Esta imagem será posicionada <strong>ao lado</strong> do logo no cabeçalho e centralizada <strong>embaixo</strong> do logo na página principal, preservando 100% a forma íntegra e sem cortes.
-              </p>
-            </div>
-
-            {/* Enable/Disable Toggle */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div>
-                <span className="text-xs font-bold text-white block">Exibir imagem no site</span>
-                <span className="text-[11px] text-white/60">
-                  {emblemEnabled ? 'Visível no cabeçalho e página principal' : 'Oculto temporariamente'}
-                </span>
-              </div>
               <button
                 type="button"
-                onClick={() => setEmblemEnabled(!emblemEnabled)}
-                className={`p-2 rounded-xl flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
-                  emblemEnabled 
-                    ? 'bg-emerald-600 text-white' 
-                    : 'bg-white/10 text-white/60 hover:bg-white/20'
-                }`}
+                onClick={handleIncreaseScale}
+                disabled={logoScale >= MAX_LOGO_SCALE || isLoading}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-[#C24D2C]/80 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
+                title="Aumentar tamanho do logotipo"
               >
-                {emblemEnabled ? (
+                <Plus className="w-3.5 h-3.5" />
+                <span>Aumentar</span>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between text-[10px] text-white/45 px-0.5">
+              <span>{MIN_LOGO_SCALE}% (Menor)</span>
+              <span>{DEFAULT_LOGO_SCALE}% (Padrão)</span>
+              <span>{MAX_LOGO_SCALE}% (Maior)</span>
+            </div>
+          </div>
+
+          {/* Direct URL Alternative */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-white/80 flex items-center justify-between">
+              <span>Ou cole o link direto da imagem (URL)</span>
+              <ImageIcon className="w-3.5 h-3.5 text-[#E5A93C]" />
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="https://exemplo.com/logotipo.png"
+                value={logoUrlInput}
+                onChange={(e) => {
+                  setLogoUrlInput(e.target.value);
+                  if (e.target.value.startsWith('http')) {
+                    setLogoPreviewUrl(e.target.value);
+                    setLogoBase64(null);
+                  }
+                }}
+                className="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-[#E5A93C] transition-colors"
+              />
+              {logoUrlInput.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogoPreviewUrl(logoUrlInput.trim());
+                    setLogoBase64(null);
+                  }}
+                  className="px-3 py-2 bg-white/10 hover:bg-white/20 text-xs text-[#E5A93C] font-semibold rounded-xl border border-white/20 cursor-pointer"
+                >
+                  Ver Prévia
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleResetLogo}
+              disabled={isLoading}
+              className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-rose-950/40 text-white/60 hover:text-rose-300 border border-transparent hover:border-rose-500/30 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Restaurar Padrão</span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isLoading}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveLogo}
+                disabled={isLoading || !canApply}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#C24D2C] via-[#D95F38] to-[#E5A93C] text-white text-xs font-bold shadow-xl shadow-[#C24D2C]/40 hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2 cursor-pointer"
+              >
+                {isLoading ? (
                   <>
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Ativado</span>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Salvando no Firestore...</span>
                   </>
                 ) : (
                   <>
-                    <EyeOff className="w-3.5 h-3.5" />
-                    <span>Desativado</span>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Aplicar Logotipo</span>
                   </>
                 )}
               </button>
             </div>
-
-            {/* Drop & Select Area */}
-            <div
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-2xl p-5 text-center transition-all duration-200 flex flex-col items-center justify-center gap-3 ${
-                dragActive 
-                  ? 'border-[#E5A93C] bg-[#E5A93C]/15 scale-[1.01]' 
-                  : 'border-white/20 bg-white/[0.03] hover:border-[#E5A93C]/60 hover:bg-white/[0.06]'
-              }`}
-            >
-              {emblemPreviewUrl ? (
-                <div className="flex flex-col items-center gap-3 w-full">
-                  {/* Interactive Dual Preview Simulator */}
-                  <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-                    {/* 1. Header simulator (ao lado do logo) */}
-                    <div className="p-3 rounded-xl bg-white border border-[#EADFCF]">
-                      <span className="text-[10px] font-bold text-[#C24D2C] uppercase tracking-wider block mb-2">
-                        1. Ao lado no Cabeçalho:
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <div className="w-9 h-9 rounded-full bg-white shadow-xs p-0.5 shrink-0 overflow-hidden">
-                          <img
-                            src={logoPreviewUrl || currentLogoUrl || "/deolinda_logo.png"}
-                            alt="Logo"
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                        <img
-                          src={emblemPreviewUrl}
-                          alt="Imagem anexa ao lado"
-                          className="h-8 w-auto max-w-[120px] object-contain drop-shadow-xs"
-                        />
-                      </div>
-                    </div>
-
-                    {/* 2. Hero simulator (embaixo do logo) */}
-                    <div className="p-3 rounded-xl bg-white border border-[#EADFCF] text-center">
-                      <span className="text-[10px] font-bold text-[#C24D2C] uppercase tracking-wider block mb-1">
-                        2. Embaixo na Página Principal:
-                      </span>
-                      <div className="flex flex-col items-center justify-center gap-1.5 py-1">
-                        <div className="w-10 h-10 rounded-full bg-white shadow-xs p-0.5 shrink-0 overflow-hidden">
-                          <img
-                            src={logoPreviewUrl || currentLogoUrl || "/deolinda_logo.png"}
-                            alt="Logo"
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                        <img
-                          src={emblemPreviewUrl}
-                          alt="Imagem anexa embaixo"
-                          className="h-9 w-auto max-w-[130px] object-contain drop-shadow-xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-center">
-                    <span className="text-xs text-[#E5A93C] font-bold block">
-                      {emblemBase64 ? '✨ Nova imagem carregada e pronta para salvar!' : 'Imagem anexa configurada'}
-                    </span>
-                    {emblemFileDetails && (
-                      <span className="text-[11px] text-white/70 block mt-0.5 font-mono">
-                        {emblemFileDetails.name} ({emblemFileDetails.size})
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenFilePicker}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[#FAF7F2] text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-sm active:scale-95"
-                  >
-                    <FolderOpen className="w-4 h-4 text-[#E5A93C]" />
-                    <span>Escolher outro arquivo do computador</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center gap-2.5 py-2">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#C24D2C]/30 to-[#8C2A12]/30 border border-[#E5A93C]/40 flex items-center justify-center text-[#E5A93C] shadow-lg">
-                    <Upload className="w-6 h-6 text-[#E5A93C]" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-white">
-                      Arraste a imagem anexa aqui ou clique abaixo
-                    </p>
-                    <p className="text-xs text-white/60 mt-0.5">
-                      Ficará ao lado do logo no topo e embaixo na home
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenFilePicker}
-                    className="mt-1 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] hover:brightness-110 active:scale-95 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-[#C24D2C]/40 transition-all cursor-pointer"
-                  >
-                    <FolderOpen className="w-4 h-4" />
-                    <span>Selecionar Imagem Anexa</span>
-                  </button>
-
-                  <p className="text-[11px] text-white/40 flex items-center gap-1.5">
-                    <ClipboardPaste className="w-3.5 h-3.5 text-[#E5A93C]" />
-                    <span>Dica: cole direto com <strong>Ctrl + V</strong></span>
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Direct URL Alternative */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-white/80 flex items-center justify-between">
-                <span>Ou informe o link direto da imagem (URL)</span>
-                <ImageIcon className="w-3.5 h-3.5 text-[#E5A93C]" />
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="https://exemplo.com/emblema.png"
-                  value={emblemUrlInput}
-                  onChange={(e) => {
-                    setEmblemUrlInput(e.target.value);
-                    if (e.target.value.startsWith('http')) {
-                      setEmblemPreviewUrl(e.target.value);
-                      setEmblemBase64(null);
-                    }
-                  }}
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-[#E5A93C] transition-colors"
-                />
-                {emblemUrlInput.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmblemPreviewUrl(emblemUrlInput.trim());
-                      setEmblemBase64(null);
-                    }}
-                    className="px-3 py-2 bg-white/10 hover:bg-white/20 text-xs text-[#E5A93C] font-semibold rounded-xl border border-white/20 cursor-pointer"
-                  >
-                    Ver Prévia
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleRemoveEmblem}
-                disabled={isLoading}
-                className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-rose-950/40 text-white/60 hover:text-rose-300 border border-transparent hover:border-rose-500/30 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Excluir Imagem Anexa</span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isLoading}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium transition-colors cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveEmblem}
-                  disabled={isLoading || (!emblemBase64 && !emblemUrlInput.trim() && !emblemPreviewUrl)}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#C24D2C] via-[#D95F38] to-[#E5A93C] text-white text-xs font-bold shadow-xl shadow-[#C24D2C]/40 hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  {isLoading ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Salvando no Firestore...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Salvar Imagem Anexa</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
           </div>
-        )}
-
+        </div>
       </div>
     </div>
   );

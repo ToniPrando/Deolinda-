@@ -10,6 +10,7 @@ interface HeroProps {
   onOpenConcierge?: () => void;
   onNavigate?: (id: string, pathOverride?: string) => void;
   customLogoUrl?: string | null;
+  customLogoScale?: number;
   customEmblemUrl?: string | null;
   isEmblemEnabled?: boolean;
   siteInfo?: SiteInfo;
@@ -17,11 +18,14 @@ interface HeroProps {
 
 export const Hero: React.FC<HeroProps> = ({
   customLogoUrl,
+  customLogoScale = 100,
   customEmblemUrl,
   isEmblemEnabled = true,
   siteInfo
 }) => {
   const { isDark } = useTheme();
+  const clampedScale = Math.max(50, Math.min(200, Number(customLogoScale) || 100));
+  const logoScaleFactor = clampedScale / 100;
 
   return (
     <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-2 sm:pt-3 pb-0 overflow-x-clip transition-colors duration-200">
@@ -32,9 +36,12 @@ export const Hero: React.FC<HeroProps> = ({
 
           {/* Coluna Esquerda: Logo + Texto centralizados juntos no lado esquerdo; no celular ocupa a tela inicial com folga superior */}
           <div className="md:col-span-6 min-h-[calc(100svh-4.5rem)] md:min-h-0 flex flex-col items-center justify-center md:justify-start text-center pt-6 pb-4 sm:pt-8 sm:pb-6 md:pt-6 md:pb-0">
-            {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop) */}
+            {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável via ADM) */}
             <div className="w-full flex justify-center mb-4 sm:mb-5 group">
-              <div className="relative w-[134px] h-[134px] max-w-[48vw] aspect-square sm:w-[141px] sm:h-[141px] md:w-[120px] md:h-[120px] md:max-w-none lg:w-[136px] lg:h-[136px] flex items-center justify-center transform group-hover:scale-105 transition-transform duration-300 shrink-0">
+              <div
+                style={{ '--logo-scale': String(logoScaleFactor) } as React.CSSProperties}
+                className="relative w-[calc(134px*var(--logo-scale,1))] h-[calc(134px*var(--logo-scale,1))] max-w-[88vw] aspect-square sm:w-[calc(141px*var(--logo-scale,1))] sm:h-[calc(141px*var(--logo-scale,1))] md:w-[calc(120px*var(--logo-scale,1))] md:h-[calc(120px*var(--logo-scale,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale,1))] lg:h-[calc(136px*var(--logo-scale,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
+              >
                 <img
                   src={customLogoUrl || "/deolinda_logo.png"}
                   alt="Logo Deolinda Pizzaria"

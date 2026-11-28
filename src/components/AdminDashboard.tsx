@@ -46,7 +46,8 @@ import {
   Lock,
   KeyRound,
   ShieldCheck,
-  Mail
+  Mail,
+  Minus
 } from 'lucide-react';
 import { MENU_ITEMS, DEFAULT_MENU_CATEGORIES, normalizeMenuItems, ensureAdditionalDrinkCategories, normalizeMenuItemCategory } from '../data/menuData';
 import { SOCIAL_POSTS } from '../data/socialData';
@@ -60,6 +61,7 @@ import { MenuItem, CategoryType, SocialPost, SiteInfo, MenuCategory } from '../t
 import { 
   saveEmblemToFirestore, 
   saveLogoToFirestore, 
+  saveLogoScaleToFirestore,
   saveMenuItemsToFirestore,
   saveSingleMenuItemToFirestore,
   deleteSingleMenuItemFromFirestore,
@@ -68,6 +70,10 @@ import {
   saveMenuCategoriesToFirestore,
   changeAdminPassword,
   getLastCloudSyncStatus,
+  DEFAULT_LOGO_SCALE,
+  MIN_LOGO_SCALE,
+  MAX_LOGO_SCALE,
+  normalizeLogoScale,
   ContactMessageRecord,
   subscribeToContactMessages,
   markContactMessageAsRead,
@@ -97,11 +103,13 @@ interface AdminDashboardProps {
   onUpdateReservationStatus?: (resId: string, status: any) => void;
   onRefreshOrders?: () => Promise<void> | void;
   customLogoUrl?: string | null;
+  customLogoScale?: number;
   customEmblemUrl?: string | null;
   isEmblemEnabled?: boolean;
   onOpenLogoModal?: (initialTab?: 'logo' | 'emblem') => void;
   onEmblemUpdated?: (newEmblemUrl: string | null, enabled?: boolean, options?: { skipCloudSync?: boolean }) => void;
   onLogoUpdated?: (newLogoUrl: string | null, options?: { skipCloudSync?: boolean }) => void;
+  onLogoScaleUpdated?: (newScale: number, options?: { skipCloudSync?: boolean }) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -117,11 +125,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   siteInfo,
   onSiteInfoUpdated,
   customLogoUrl,
+  customLogoScale = DEFAULT_LOGO_SCALE,
   customEmblemUrl,
   isEmblemEnabled = true,
   onOpenLogoModal,
   onEmblemUpdated,
-  onLogoUpdated
+  onLogoUpdated,
+  onLogoScaleUpdated
 }) => {
   const [activeTab, setActiveTab] = useState<'menu' | 'gallery' | 'messages' | 'branding' | 'siteInfo' | 'security'>('menu');
   const [isManualSyncing, setIsManualSyncing] = useState(false);
@@ -1444,21 +1454,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenLogoModal('logo')}
-                  title="Personalizar logomarca oficial da Pizzaria"
+                  title="Personalizar logomarca e tamanho oficial da Pizzaria"
                   className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] hover:from-[#A63A1E] hover:to-[#D4982B] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer border border-amber-300/40"
                 >
                   <Camera className="w-3.5 h-3.5 text-amber-200" />
                   <span className="hidden sm:inline">Alterar Logo</span>
                   <span className="sm:hidden">Logo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenLogoModal('emblem')}
-                  title="Ferramenta para colocar imagem ao lado e embaixo do logo"
-                  className="px-2.5 py-1.5 rounded-xl bg-[#FAF7F2] hover:bg-[#EAE4D9] text-[#181513] text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 cursor-pointer border border-[#E0D5C3]"
-                >
-                  <Layers className="w-3.5 h-3.5 text-[#C24D2C]" />
-                  <span className="hidden md:inline">Imagem Anexa</span>
                 </button>
               </div>
             )}
@@ -3210,8 +3211,106 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
+                {/* Logo Size Tool inside Card 1 */}
+                <div className="mt-6 p-4 rounded-2xl bg-[#FAF7F2] border border-[#EADFCF] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Maximize2 className="w-4 h-4 text-[#C24D2C]" />
+                      <span className="text-xs sm:text-sm font-bold text-[#181513]">
+                        Tamanho do Logotipo Principal
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-lg bg-[#C24D2C]/10 border border-[#C24D2C]/30 text-[#C24D2C] text-xs font-bold tabular-nums">
+                        {normalizeLogoScale(customLogoScale)}%
+                      </span>
+                    </div>
+
+                    {normalizeLogoScale(customLogoScale) !== DEFAULT_LOGO_SCALE && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          showSavingToast('Restaurando tamanho padrão do logotipo...');
+                          try {
+                            await saveLogoScaleToFirestore(DEFAULT_LOGO_SCALE);
+                            onLogoScaleUpdated?.(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
+                            showFirestoreOutcomeToast(
+                              'Tamanho do logotipo restaurado para 100%!',
+                              'Tamanho restaurado localmente.'
+                            );
+                          } catch (err: any) {
+                            showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-[#E0D5C3] text-xs font-semibold text-[#5C554E] flex items-center gap-1 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Restaurar 100%</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={normalizeLogoScale(customLogoScale) <= MIN_LOGO_SCALE}
+                      onClick={async () => {
+                        const next = normalizeLogoScale(customLogoScale - 10);
+                        onLogoScaleUpdated?.(next, { skipCloudSync: true });
+                        try {
+                          await saveLogoScaleToFirestore(next);
+                          showFirestoreOutcomeToast(
+                            `Tamanho do logotipo ajustado para ${next}%!`,
+                            'Tamanho salvo localmente.'
+                          );
+                        } catch (err: any) {
+                          showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                      <span>Diminuir</span>
+                    </button>
+
+                    <input
+                      type="range"
+                      min={MIN_LOGO_SCALE}
+                      max={MAX_LOGO_SCALE}
+                      step={5}
+                      value={normalizeLogoScale(customLogoScale)}
+                      onChange={(e) => {
+                        const next = normalizeLogoScale(e.target.value);
+                        onLogoScaleUpdated?.(next, { skipCloudSync: false });
+                      }}
+                      aria-label="Ajustar tamanho do logotipo principal"
+                      className="flex-1 accent-[#C24D2C] cursor-pointer h-2 bg-[#E0D5C3] rounded-lg"
+                    />
+
+                    <button
+                      type="button"
+                      disabled={normalizeLogoScale(customLogoScale) >= MAX_LOGO_SCALE}
+                      onClick={async () => {
+                        const next = normalizeLogoScale(customLogoScale + 10);
+                        onLogoScaleUpdated?.(next, { skipCloudSync: true });
+                        try {
+                          await saveLogoScaleToFirestore(next);
+                          showFirestoreOutcomeToast(
+                            `Tamanho do logotipo ajustado para ${next}%!`,
+                            'Tamanho salvo localmente.'
+                          );
+                        } catch (err: any) {
+                          showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Aumentar</span>
+                    </button>
+                  </div>
+                </div>
+
                 {/* Status info */}
-                <div className="mt-6 p-4 rounded-2xl bg-[#FAF7F2] border border-[#EADFCF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="mt-4 p-4 rounded-2xl bg-[#FAF7F2] border border-[#EADFCF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="text-xs text-[#5C554E] space-y-1">
                     <p className="font-bold text-[#181513] flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -3230,8 +3329,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             onClick={async () => {
                               showSavingToast('Restaurando logomarca padrão no Firestore...');
                               try {
-                                await saveLogoToFirestore(null);
+                                await saveLogoToFirestore(null, DEFAULT_LOGO_SCALE);
                                 if (onLogoUpdated) onLogoUpdated(null, { skipCloudSync: true });
+                                if (onLogoScaleUpdated) onLogoScaleUpdated(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
                                 showFirestoreOutcomeToast(
                                   'Logomarca padrão restaurada e salva no Firestore!',
                                   'Logomarca restaurada localmente.'
@@ -3301,17 +3401,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {emblemIsEnabled ? <Eye className="w-4 h-4 text-emerald-600" /> : <EyeOff className="w-4 h-4 text-neutral-500" />}
                       <span>{emblemIsEnabled ? 'Ativado no Site' : 'Pausado / Oculto'}</span>
                     </button>
-
-                    {onOpenLogoModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLogoModal('emblem')}
-                        className="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <FolderOpen className="w-3.5 h-3.5 text-[#C24D2C]" />
-                        <span>Abrir Modal</span>
-                      </button>
-                    )}
                   </div>
                 </div>
 
