@@ -1449,21 +1449,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
 
-            {onOpenLogoModal && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenLogoModal('logo')}
-                  title="Personalizar logomarca e tamanho oficial da Pizzaria"
-                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] hover:from-[#A63A1E] hover:to-[#D4982B] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer border border-amber-300/40"
-                >
-                  <Camera className="w-3.5 h-3.5 text-amber-200" />
-                  <span className="hidden sm:inline">Alterar Logo</span>
-                  <span className="sm:hidden">Logo</span>
-                </button>
-              </div>
-            )}
-
             {/* Maximize / Restore Screen Button */}
             <button
               type="button"
@@ -2713,26 +2698,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1.5">
-                      Parágrafo 1 da História
+                      História
                     </label>
                     <textarea
                       rows={3}
                       value={currentSiteInfo.storyParagraph1}
                       onChange={(e) => handleUpdateSiteInfoField('storyParagraph1', e.target.value)}
                       placeholder="A história da nossa pizzaria começou nos becos ensolarados de Nápoles..."
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513]"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1.5">
-                      Parágrafo 2 da História
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={currentSiteInfo.storyParagraph2}
-                      onChange={(e) => handleUpdateSiteInfoField('storyParagraph2', e.target.value)}
-                      placeholder="Quando a família decidiu atravessar o Atlântico rumo ao Brasil..."
                       className="w-full px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513]"
                     />
                   </div>
@@ -2907,94 +2879,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       placeholder="Deolinda Pizzaria Napoletana. Fatta con amore, lievito madre e farina pura."
                       className="w-full px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513]"
                     />
-                  </div>
-
-                  {/* Foto de Fundo & Transparência do Site (Sincronizado com aba Identidade) */}
-                  <div className="md:col-span-2 p-4 sm:p-5 rounded-2xl bg-[#FAF7F2] border border-[#E0D5C3] space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <h6 className="font-bold text-sm text-[#181513] flex items-center gap-2">
-                          <ImageIcon className="w-4 h-4 text-[#C24D2C]" />
-                          <span>Foto de Fundo do Site &amp; Grau de Transparência</span>
-                        </h6>
-                        <p className="text-xs text-[#5C554E] mt-0.5">
-                          Altere a imagem exibida com transparência ao fundo de todas as páginas e ajuste a intensidade (%).
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => bgFileInputRef.current?.click()}
-                        disabled={isProcessingBgImage}
-                        className="px-3.5 py-2 rounded-xl bg-[#C24D2C] hover:bg-[#A63A1E] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{isProcessingBgImage ? 'Processando...' : 'Trocar Foto'}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                      <div className="md:col-span-4 relative h-24 rounded-xl overflow-hidden border border-[#E0D5C3] bg-white flex items-center justify-center">
-                        {activeBgPreviewUrl ? (
-                          <div
-                            className="absolute inset-0 bg-cover bg-center"
-                            style={{
-                              backgroundImage: `url("${activeBgPreviewUrl.replace(/["\\]/g, '\\$&')}")`,
-                              opacity: activeBgOpacity / 100
-                            }}
-                          />
-                        ) : null}
-                        <span className="relative z-10 text-[11px] font-bold text-[#181513] bg-white/80 px-2.5 py-1 rounded-lg border border-[#E0D5C3]">
-                          {activeBgPreviewUrl ? `Prévia (${activeBgOpacity}%)` : 'Sem foto de fundo'}
-                        </span>
-                      </div>
-
-                      <div className="md:col-span-8 space-y-2.5">
-                        <div className="flex items-center justify-between gap-3">
-                          <label className="text-xs font-bold text-[#181513] uppercase tracking-wider flex items-center gap-1.5">
-                            <SlidersHorizontal className="w-3.5 h-3.5 text-[#C24D2C]" />
-                            <span>Grau da Transparência / Visibilidade</span>
-                          </label>
-                          <span className="text-xs font-extrabold text-[#C24D2C] tabular-nums">
-                            {activeBgOpacity}%
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={activeBgOpacity}
-                          onChange={(e) => handleUpdateSiteInfoField('backgroundOpacity', Number(e.target.value))}
-                          className="w-full accent-[#C24D2C] cursor-pointer"
-                        />
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <input
-                            type="text"
-                            value={currentSiteInfo.backgroundImageUrl ?? ''}
-                            onChange={(e) => handleUpdateSiteInfoField('backgroundImageUrl', e.target.value)}
-                            placeholder="URL ou caminho da foto (ex: /assets/...)"
-                            className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-white border border-[#E0D5C3] text-xs text-[#181513]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleUpdateSiteInfoField('backgroundImageUrl', DEFAULT_BACKGROUND_IMAGE_URL);
-                              handleUpdateSiteInfoField('backgroundOpacity', DEFAULT_BACKGROUND_OPACITY);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-neutral-100 border border-[#E0D5C3] text-[11px] font-semibold text-[#181513] cursor-pointer"
-                          >
-                            Padrão
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateSiteInfoField('backgroundImageUrl', '')}
-                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700 cursor-pointer"
-                          >
-                            Remover
-                          </button>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
