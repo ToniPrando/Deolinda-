@@ -836,7 +836,7 @@ export default function App() {
   const isAdminRouteLocation = (pathname: string, hash: string) => {
     const cleanPath = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
     const cleanHash = (hash || '').toLowerCase().replace(/\/+$/, '');
-    return cleanPath === '/admin' || cleanHash === '#admin' || cleanHash === '#/admin';
+    return cleanPath === '/admin' || cleanPath.endsWith('/admin') || cleanHash === '#admin' || cleanHash === '#/admin';
   };
 
   const handleOpenAdminAuth = () => {

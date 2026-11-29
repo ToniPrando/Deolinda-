@@ -13,6 +13,7 @@ export const BackToTopButton: React.FC<BackToTopButtonProps> = ({
   hidden = false,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
+  const [bottomOffset, setBottomOffset] = useState(24);
 
   useEffect(() => {
     const checkScrollVisibility = () => {
@@ -28,6 +29,20 @@ export const BackToTopButton: React.FC<BackToTopButtonProps> = ({
       }
 
       setIsVisible(window.scrollY > threshold);
+
+      const isDesktop = window.innerWidth >= 768;
+      if (isDesktop) {
+        const footerEl = document.querySelector('footer.site-footer');
+        if (footerEl) {
+          const footerRect = footerEl.getBoundingClientRect();
+          const footerOverlap = window.innerHeight - footerRect.top;
+          if (footerOverlap > 0) {
+            setBottomOffset(Math.max(24, Math.round(footerOverlap + 16)));
+            return;
+          }
+        }
+      }
+      setBottomOffset(24);
     };
 
     checkScrollVisibility();
@@ -57,7 +72,8 @@ export const BackToTopButton: React.FC<BackToTopButtonProps> = ({
       title="Voltar ao Topo"
       aria-hidden={!shouldShow}
       tabIndex={shouldShow ? 0 : -1}
-      className={`fixed bottom-6 right-6 z-40 w-12 h-12 flex items-center justify-center rounded-full bg-[#181513]/95 dark:bg-[#25201B]/95 hover:bg-[#C24D2C] dark:hover:bg-[#C24D2C] text-[#FAF7F2] border border-[#E5A93C]/50 dark:border-[#E5A93C]/70 hover:border-[#E5A93C] shadow-[0_12px_30px_rgba(24,21,19,0.35)] backdrop-blur-md transition-all duration-300 cursor-pointer group ${
+      style={{ bottom: `${bottomOffset}px` }}
+      className={`fixed right-6 z-40 w-12 h-12 flex items-center justify-center rounded-full bg-[#181513]/95 dark:bg-[#25201B]/95 hover:bg-[#C24D2C] dark:hover:bg-[#C24D2C] text-[#FAF7F2] border border-[#E5A93C]/50 dark:border-[#E5A93C]/70 hover:border-[#E5A93C] shadow-[0_12px_30px_rgba(24,21,19,0.35)] backdrop-blur-md transition-[opacity,transform,background-color,border-color] duration-300 cursor-pointer group ${
         shouldShow
           ? 'opacity-100 translate-y-0 pointer-events-auto'
           : 'opacity-0 translate-y-4 pointer-events-none'
