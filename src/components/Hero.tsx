@@ -38,7 +38,7 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Coluna Esquerda: Logo + Texto centralizados juntos (no celular com ~4 parágrafos de distância do cabeçalho) */}
           <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-28 pb-6 sm:pt-32 sm:pb-6 md:pt-0.5 md:pb-0">
             {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável separadamente via ADM) */}
-            <div className="w-full flex justify-center mb-4 sm:mb-5 group">
+            <div className="w-full flex justify-center mb-36 sm:mb-40 group">
               <div
                 style={{
                   '--logo-scale-desktop': String(desktopScaleFactor),
