@@ -47,7 +47,9 @@ import {
   KeyRound,
   ShieldCheck,
   Mail,
-  Minus
+  Minus,
+  Monitor,
+  Smartphone
 } from 'lucide-react';
 import { MENU_ITEMS, DEFAULT_MENU_CATEGORIES, normalizeMenuItems, ensureAdditionalDrinkCategories, normalizeMenuItemCategory } from '../data/menuData';
 import { SOCIAL_POSTS } from '../data/socialData';
@@ -62,6 +64,7 @@ import {
   saveEmblemToFirestore, 
   saveLogoToFirestore, 
   saveLogoScaleToFirestore,
+  saveMobileLogoScaleToFirestore,
   saveMenuItemsToFirestore,
   saveSingleMenuItemToFirestore,
   deleteSingleMenuItemFromFirestore,
@@ -104,12 +107,14 @@ interface AdminDashboardProps {
   onRefreshOrders?: () => Promise<void> | void;
   customLogoUrl?: string | null;
   customLogoScale?: number;
+  customMobileLogoScale?: number;
   customEmblemUrl?: string | null;
   isEmblemEnabled?: boolean;
   onOpenLogoModal?: (initialTab?: 'logo' | 'emblem') => void;
   onEmblemUpdated?: (newEmblemUrl: string | null, enabled?: boolean, options?: { skipCloudSync?: boolean }) => void;
   onLogoUpdated?: (newLogoUrl: string | null, options?: { skipCloudSync?: boolean }) => void;
   onLogoScaleUpdated?: (newScale: number, options?: { skipCloudSync?: boolean }) => void;
+  onMobileLogoScaleUpdated?: (newScale: number, options?: { skipCloudSync?: boolean }) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -126,12 +131,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSiteInfoUpdated,
   customLogoUrl,
   customLogoScale = DEFAULT_LOGO_SCALE,
+  customMobileLogoScale,
   customEmblemUrl,
   isEmblemEnabled = true,
   onOpenLogoModal,
   onEmblemUpdated,
   onLogoUpdated,
-  onLogoScaleUpdated
+  onLogoScaleUpdated,
+  onMobileLogoScaleUpdated
 }) => {
   const [activeTab, setActiveTab] = useState<'menu' | 'gallery' | 'messages' | 'branding' | 'siteInfo' | 'security'>('menu');
   const [isManualSyncing, setIsManualSyncing] = useState(false);
@@ -2972,108 +2979,231 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Logo Size Tool inside Card 1 */}
-                <div className="mt-6 p-4 rounded-2xl bg-[#FAF7F2] border border-[#EADFCF] space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Maximize2 className="w-4 h-4 text-[#C24D2C]" />
-                      <span className="text-xs sm:text-sm font-bold text-[#181513]">
-                        Tamanho do Logotipo Principal
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-lg bg-[#C24D2C]/10 border border-[#C24D2C]/30 text-[#C24D2C] text-xs font-bold tabular-nums">
-                        {normalizeLogoScale(customLogoScale)}%
-                      </span>
+                {(() => {
+                  const effectiveMobileScale = normalizeLogoScale(
+                    customMobileLogoScale !== undefined ? customMobileLogoScale : customLogoScale
+                  );
+                  const effectiveDesktopScale = normalizeLogoScale(customLogoScale);
+
+                  return (
+                    <div className="mt-6 p-4 rounded-2xl bg-[#FAF7F2] border border-[#EADFCF] space-y-4">
+                      <div className="flex items-center gap-2">
+                        <Maximize2 className="w-4 h-4 text-[#C24D2C]" />
+                        <span className="text-xs sm:text-sm font-bold text-[#181513]">
+                          Tamanho do Logotipo Principal
+                        </span>
+                      </div>
+
+                      {/* Linha 1: Versão Computador */}
+                      <div className="space-y-2.5 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Monitor className="w-3.5 h-3.5 text-[#C24D2C]" />
+                            <span className="text-xs font-bold text-[#181513]">
+                              Versão Computador
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-lg bg-[#C24D2C]/10 border border-[#C24D2C]/30 text-[#C24D2C] text-xs font-bold tabular-nums">
+                              {effectiveDesktopScale}%
+                            </span>
+                          </div>
+
+                          {effectiveDesktopScale !== DEFAULT_LOGO_SCALE && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                showSavingToast('Restaurando tamanho padrão no computador...');
+                                try {
+                                  await saveLogoScaleToFirestore(DEFAULT_LOGO_SCALE);
+                                  onLogoScaleUpdated?.(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
+                                  showFirestoreOutcomeToast(
+                                    'Tamanho no computador restaurado para 100%!',
+                                    'Tamanho restaurado localmente.'
+                                  );
+                                } catch (err: any) {
+                                  showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-[#E0D5C3] text-xs font-semibold text-[#5C554E] flex items-center gap-1 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Restaurar 100%</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={effectiveDesktopScale <= MIN_LOGO_SCALE}
+                            onClick={async () => {
+                              const next = normalizeLogoScale(effectiveDesktopScale - 10);
+                              onLogoScaleUpdated?.(next, { skipCloudSync: true });
+                              try {
+                                await saveLogoScaleToFirestore(next);
+                                showFirestoreOutcomeToast(
+                                  `Tamanho no computador ajustado para ${next}%!`,
+                                  'Tamanho salvo localmente.'
+                                );
+                              } catch (err: any) {
+                                showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
+                              }
+                            }}
+                            className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                            <span>Diminuir</span>
+                          </button>
+
+                          <input
+                            type="range"
+                            min={MIN_LOGO_SCALE}
+                            max={MAX_LOGO_SCALE}
+                            step={5}
+                            value={effectiveDesktopScale}
+                            onChange={(e) => {
+                              const next = normalizeLogoScale(e.target.value);
+                              onLogoScaleUpdated?.(next, { skipCloudSync: false });
+                            }}
+                            aria-label="Ajustar tamanho do logotipo na versão computador"
+                            className="flex-1 accent-[#C24D2C] cursor-pointer h-2 bg-[#E0D5C3] rounded-lg"
+                          />
+
+                          <button
+                            type="button"
+                            disabled={effectiveDesktopScale >= MAX_LOGO_SCALE}
+                            onClick={async () => {
+                              const next = normalizeLogoScale(effectiveDesktopScale + 10);
+                              onLogoScaleUpdated?.(next, { skipCloudSync: true });
+                              try {
+                                await saveLogoScaleToFirestore(next);
+                                showFirestoreOutcomeToast(
+                                  `Tamanho no computador ajustado para ${next}%!`,
+                                  'Tamanho salvo localmente.'
+                                );
+                              } catch (err: any) {
+                                showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
+                              }
+                            }}
+                            className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Aumentar</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] text-[#7A7067] px-0.5">
+                          <span>{MIN_LOGO_SCALE}% (Menor)</span>
+                          <span>{DEFAULT_LOGO_SCALE}% (Padrão)</span>
+                          <span>{MAX_LOGO_SCALE}% (Maior)</span>
+                        </div>
+                      </div>
+
+                      {/* Linha 2: Versão Celular */}
+                      <div className="space-y-2.5 pt-3 border-t border-[#EADFCF]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Smartphone className="w-3.5 h-3.5 text-[#C24D2C]" />
+                            <span className="text-xs font-bold text-[#181513]">
+                              Versão Celular
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-lg bg-[#C24D2C]/10 border border-[#C24D2C]/30 text-[#C24D2C] text-xs font-bold tabular-nums">
+                              {effectiveMobileScale}%
+                            </span>
+                          </div>
+
+                          {effectiveMobileScale !== DEFAULT_LOGO_SCALE && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                showSavingToast('Restaurando tamanho padrão no celular...');
+                                try {
+                                  await saveMobileLogoScaleToFirestore(DEFAULT_LOGO_SCALE);
+                                  onMobileLogoScaleUpdated?.(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
+                                  showFirestoreOutcomeToast(
+                                    'Tamanho no celular restaurado para 100%!',
+                                    'Tamanho restaurado localmente.'
+                                  );
+                                } catch (err: any) {
+                                  showToastError(err?.message || 'Erro ao salvar tamanho do logotipo no celular.');
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-[#E0D5C3] text-xs font-semibold text-[#5C554E] flex items-center gap-1 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Restaurar 100%</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={effectiveMobileScale <= MIN_LOGO_SCALE}
+                            onClick={async () => {
+                              const next = normalizeLogoScale(effectiveMobileScale - 10);
+                              onMobileLogoScaleUpdated?.(next, { skipCloudSync: true });
+                              try {
+                                await saveMobileLogoScaleToFirestore(next);
+                                showFirestoreOutcomeToast(
+                                  `Tamanho no celular ajustado para ${next}%!`,
+                                  'Tamanho salvo localmente.'
+                                );
+                              } catch (err: any) {
+                                showToastError(err?.message || 'Erro ao salvar tamanho do logotipo no celular.');
+                              }
+                            }}
+                            className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                            <span>Diminuir</span>
+                          </button>
+
+                          <input
+                            type="range"
+                            min={MIN_LOGO_SCALE}
+                            max={MAX_LOGO_SCALE}
+                            step={5}
+                            value={effectiveMobileScale}
+                            onChange={(e) => {
+                              const next = normalizeLogoScale(e.target.value);
+                              onMobileLogoScaleUpdated?.(next, { skipCloudSync: false });
+                            }}
+                            aria-label="Ajustar tamanho do logotipo na versão celular"
+                            className="flex-1 accent-[#C24D2C] cursor-pointer h-2 bg-[#E0D5C3] rounded-lg"
+                          />
+
+                          <button
+                            type="button"
+                            disabled={effectiveMobileScale >= MAX_LOGO_SCALE}
+                            onClick={async () => {
+                              const next = normalizeLogoScale(effectiveMobileScale + 10);
+                              onMobileLogoScaleUpdated?.(next, { skipCloudSync: true });
+                              try {
+                                await saveMobileLogoScaleToFirestore(next);
+                                showFirestoreOutcomeToast(
+                                  `Tamanho no celular ajustado para ${next}%!`,
+                                  'Tamanho salvo localmente.'
+                                );
+                              } catch (err: any) {
+                                showToastError(err?.message || 'Erro ao salvar tamanho do logotipo no celular.');
+                              }
+                            }}
+                            className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Aumentar</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] text-[#7A7067] px-0.5">
+                          <span>{MIN_LOGO_SCALE}% (Menor)</span>
+                          <span>{DEFAULT_LOGO_SCALE}% (Padrão)</span>
+                          <span>{MAX_LOGO_SCALE}% (Maior)</span>
+                        </div>
+                      </div>
                     </div>
-
-                    {normalizeLogoScale(customLogoScale) !== DEFAULT_LOGO_SCALE && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          showSavingToast('Restaurando tamanho padrão do logotipo...');
-                          try {
-                            await saveLogoScaleToFirestore(DEFAULT_LOGO_SCALE);
-                            onLogoScaleUpdated?.(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
-                            showFirestoreOutcomeToast(
-                              'Tamanho do logotipo restaurado para 100%!',
-                              'Tamanho restaurado localmente.'
-                            );
-                          } catch (err: any) {
-                            showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-[#E0D5C3] text-xs font-semibold text-[#5C554E] flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Restaurar 100%</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={normalizeLogoScale(customLogoScale) <= MIN_LOGO_SCALE}
-                      onClick={async () => {
-                        const next = normalizeLogoScale(customLogoScale - 10);
-                        onLogoScaleUpdated?.(next, { skipCloudSync: true });
-                        try {
-                          await saveLogoScaleToFirestore(next);
-                          showFirestoreOutcomeToast(
-                            `Tamanho do logotipo ajustado para ${next}%!`,
-                            'Tamanho salvo localmente.'
-                          );
-                        } catch (err: any) {
-                          showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
-                        }
-                      }}
-                      className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                      <span>Diminuir</span>
-                    </button>
-
-                    <input
-                      type="range"
-                      min={MIN_LOGO_SCALE}
-                      max={MAX_LOGO_SCALE}
-                      step={5}
-                      value={normalizeLogoScale(customLogoScale)}
-                      onChange={(e) => {
-                        const next = normalizeLogoScale(e.target.value);
-                        onLogoScaleUpdated?.(next, { skipCloudSync: false });
-                      }}
-                      aria-label="Ajustar tamanho do logotipo principal"
-                      className="flex-1 accent-[#C24D2C] cursor-pointer h-2 bg-[#E0D5C3] rounded-lg"
-                    />
-
-                    <button
-                      type="button"
-                      disabled={normalizeLogoScale(customLogoScale) >= MAX_LOGO_SCALE}
-                      onClick={async () => {
-                        const next = normalizeLogoScale(customLogoScale + 10);
-                        onLogoScaleUpdated?.(next, { skipCloudSync: true });
-                        try {
-                          await saveLogoScaleToFirestore(next);
-                          showFirestoreOutcomeToast(
-                            `Tamanho do logotipo ajustado para ${next}%!`,
-                            'Tamanho salvo localmente.'
-                          );
-                        } catch (err: any) {
-                          showToastError(err?.message || 'Erro ao salvar tamanho do logotipo.');
-                        }
-                      }}
-                      className="px-3 py-2 rounded-xl bg-white hover:bg-[#C24D2C] hover:text-white border border-[#E0D5C3] text-[#181513] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Aumentar</span>
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-[#7A7067] px-0.5">
-                    <span>{MIN_LOGO_SCALE}% (Menor)</span>
-                    <span>{DEFAULT_LOGO_SCALE}% (Padrão)</span>
-                    <span>{MAX_LOGO_SCALE}% (Maior)</span>
-                  </div>
-                </div>
+                  );
+                })()}
 
                 {/* Status info */}
                 <div className="mt-4 p-4 rounded-2xl bg-[#FAF7F2] border border-[#EADFCF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -3095,9 +3225,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             onClick={async () => {
                               showSavingToast('Restaurando logomarca padrão no Firestore...');
                               try {
-                                await saveLogoToFirestore(null, DEFAULT_LOGO_SCALE);
+                                await saveLogoToFirestore(null, DEFAULT_LOGO_SCALE, DEFAULT_LOGO_SCALE);
                                 if (onLogoUpdated) onLogoUpdated(null, { skipCloudSync: true });
                                 if (onLogoScaleUpdated) onLogoScaleUpdated(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
+                                if (onMobileLogoScaleUpdated) onMobileLogoScaleUpdated(DEFAULT_LOGO_SCALE, { skipCloudSync: true });
                                 showFirestoreOutcomeToast(
                                   'Logomarca padrão restaurada e salva no Firestore!',
                                   'Logomarca restaurada localmente.'

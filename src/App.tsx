@@ -35,6 +35,7 @@ import {
   enqueueSiteInfoSave,
   enqueueLogoSave,
   enqueueLogoScaleSave,
+  enqueueMobileLogoScaleSave,
   enqueueEmblemSave,
   enqueueGalleryPostsSave,
   DEFAULT_LOGO_SCALE,
@@ -316,6 +317,17 @@ export default function App() {
     }
   });
 
+  const [customMobileLogoScale, setCustomMobileLogoScale] = useState<number>(() => {
+    try {
+      const savedMobile = localStorage.getItem('deolinda_custom_mobile_logo_scale');
+      if (savedMobile !== null) return normalizeLogoScale(savedMobile);
+      const savedDesktop = localStorage.getItem('deolinda_custom_logo_scale');
+      return savedDesktop ? normalizeLogoScale(savedDesktop) : DEFAULT_LOGO_SCALE;
+    } catch {
+      return DEFAULT_LOGO_SCALE;
+    }
+  });
+
   const [customEmblemUrl, setCustomEmblemUrl] = useState<string | null>(() => {
     try {
       return localStorage.getItem('deolinda_custom_emblem');
@@ -341,11 +353,12 @@ export default function App() {
     let firestoreBrandLoaded = false;
 
     // 1. Subscribe to Cloud Firestore in real time for all brand settings
-    const unsubscribeBrand = subscribeToBrandSettings(({ logoUrl, logoScale, emblemUrl, emblemEnabled }) => {
+    const unsubscribeBrand = subscribeToBrandSettings(({ logoUrl, logoScale, mobileLogoScale, emblemUrl, emblemEnabled }) => {
       firestoreBrandLoaded = true;
-      console.log('[App] Real-time brand settings from Firestore:', { logoUrl, logoScale, emblemUrl, emblemEnabled });
+      console.log('[App] Real-time brand settings from Firestore:', { logoUrl, logoScale, mobileLogoScale, emblemUrl, emblemEnabled });
       setCustomLogoUrl(logoUrl);
       setCustomLogoScale(logoScale);
+      setCustomMobileLogoScale(mobileLogoScale);
       setCustomEmblemUrl(emblemUrl);
       setIsEmblemEnabled(emblemEnabled);
       try {
@@ -356,6 +369,7 @@ export default function App() {
         }
 
         localStorage.setItem('deolinda_custom_logo_scale', String(logoScale));
+        localStorage.setItem('deolinda_custom_mobile_logo_scale', String(mobileLogoScale));
 
         if (emblemUrl) {
           localStorage.setItem('deolinda_custom_emblem', emblemUrl);
@@ -368,7 +382,7 @@ export default function App() {
     });
 
     // 2. Fetch from backend API as initial quick fallback (safe on static hosting/deploy)
-    safeFetchJson<{ logoUrl?: string | null; logoScale?: number }>('/api/settings/logo').then(data => {
+    safeFetchJson<{ logoUrl?: string | null; logoScale?: number; mobileLogoScale?: number }>('/api/settings/logo').then(data => {
       if (firestoreBrandLoaded || !data) return;
       if (data.logoUrl) {
         setCustomLogoUrl(prev => prev || data.logoUrl || null);
@@ -381,6 +395,13 @@ export default function App() {
         setCustomLogoScale(normalized);
         try {
           localStorage.setItem('deolinda_custom_logo_scale', String(normalized));
+        } catch {}
+      }
+      if (typeof data.mobileLogoScale === 'number') {
+        const normalizedMobile = normalizeLogoScale(data.mobileLogoScale);
+        setCustomMobileLogoScale(normalizedMobile);
+        try {
+          localStorage.setItem('deolinda_custom_mobile_logo_scale', String(normalizedMobile));
         } catch {}
       }
     });
@@ -567,6 +588,17 @@ export default function App() {
     } catch {}
     if (!options?.skipCloudSync) {
       enqueueLogoScaleSave(normalized);
+    }
+  };
+
+  const handleMobileLogoScaleUpdated = (newScale: number, options?: { skipCloudSync?: boolean }) => {
+    const normalized = normalizeLogoScale(newScale);
+    setCustomMobileLogoScale(normalized);
+    try {
+      localStorage.setItem('deolinda_custom_mobile_logo_scale', String(normalized));
+    } catch {}
+    if (!options?.skipCloudSync) {
+      enqueueMobileLogoScaleSave(normalized);
     }
   };
 
@@ -1019,6 +1051,7 @@ export default function App() {
               <Hero
                 customLogoUrl={customLogoUrl}
                 customLogoScale={customLogoScale}
+                customMobileLogoScale={customMobileLogoScale}
                 customEmblemUrl={customEmblemUrl}
                 isEmblemEnabled={isEmblemEnabled}
                 siteInfo={siteInfo}
@@ -1092,6 +1125,7 @@ export default function App() {
         onRefreshOrders={syncBackendData}
         customLogoUrl={customLogoUrl}
         customLogoScale={customLogoScale}
+        customMobileLogoScale={customMobileLogoScale}
         customEmblemUrl={customEmblemUrl}
         isEmblemEnabled={isEmblemEnabled}
         onOpenLogoModal={(initialTab) => {
@@ -1101,6 +1135,7 @@ export default function App() {
         onEmblemUpdated={handleEmblemUpdated}
         onLogoUpdated={handleLogoUpdated}
         onLogoScaleUpdated={handleLogoScaleUpdated}
+        onMobileLogoScaleUpdated={handleMobileLogoScaleUpdated}
       />
 
       {/* Logo Upload & Size Customization Modal (Overlaid on top of all pages, dashboards and modals) */}

@@ -10,6 +10,7 @@ interface HeroProps {
   onNavigate?: (id: string, pathOverride?: string) => void;
   customLogoUrl?: string | null;
   customLogoScale?: number;
+  customMobileLogoScale?: number;
   customEmblemUrl?: string | null;
   isEmblemEnabled?: boolean;
   siteInfo?: SiteInfo;
@@ -18,11 +19,17 @@ interface HeroProps {
 export const Hero: React.FC<HeroProps> = ({
   customLogoUrl,
   customLogoScale = 100,
+  customMobileLogoScale,
   siteInfo
 }) => {
   const { isDark } = useTheme();
-  const clampedScale = Math.max(50, Math.min(500, Number(customLogoScale) || 100));
-  const logoScaleFactor = clampedScale / 100;
+  const desktopScale = Math.max(50, Math.min(500, Number(customLogoScale) || 100));
+  const mobileScale = Math.max(
+    50,
+    Math.min(500, Number(customMobileLogoScale !== undefined ? customMobileLogoScale : customLogoScale) || 100)
+  );
+  const desktopScaleFactor = desktopScale / 100;
+  const mobileScaleFactor = mobileScale / 100;
 
   return (
     <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-1 sm:pt-1.5 pb-14 sm:pb-16 md:pb-0 overflow-x-clip transition-colors duration-200">
@@ -33,11 +40,14 @@ export const Hero: React.FC<HeroProps> = ({
 
           {/* Coluna Esquerda: Logo + Texto centralizados juntos e próximos ao cabeçalho */}
           <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-1 pb-6 sm:pt-1.5 sm:pb-6 md:pt-0.5 md:pb-0">
-            {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável via ADM) */}
+            {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável separadamente via ADM) */}
             <div className="w-full flex justify-center mb-3 sm:mb-4 group">
               <div
-                style={{ '--logo-scale': String(logoScaleFactor) } as React.CSSProperties}
-                className="relative w-[calc(134px*var(--logo-scale,1))] max-w-[88vw] sm:w-[calc(141px*var(--logo-scale,1))] md:w-[calc(120px*var(--logo-scale,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
+                style={{
+                  '--logo-scale-desktop': String(desktopScaleFactor),
+                  '--logo-scale-mobile': String(mobileScaleFactor)
+                } as React.CSSProperties}
+                className="relative w-[calc(134px*var(--logo-scale-mobile,1))] max-w-[88vw] sm:w-[calc(141px*var(--logo-scale-mobile,1))] md:w-[calc(120px*var(--logo-scale-desktop,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale-desktop,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
               >
                 <img
                   src={customLogoUrl || "/deolinda_logo.png"}

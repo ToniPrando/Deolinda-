@@ -45,6 +45,8 @@
       "type": "object",
       "properties": {
         "logoUrl": { "type": "string", "description": "Public URL or Base64 data URI of the custom logo" },
+        "logoScale": { "type": "number", "description": "Desktop hero logo size percentage (50 to 500)" },
+        "mobileLogoScale": { "type": "number", "description": "Mobile hero logo size percentage (50 to 500)" },
         "updatedAt": { "type": "string", "description": "Timestamp of the last update" },
         "type": { "type": "string", "description": "Setting category identifier" }
       }
