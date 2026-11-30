@@ -40,7 +40,8 @@ import {
   enqueueGalleryPostsSave,
   DEFAULT_LOGO_SCALE,
   normalizeLogoScale,
-  safeSetLocalStorage
+  safeSetLocalStorage,
+  filterMenuItemsWithMutationGuards
 } from './services/firebaseService';
 import { navigateToSection, getRouteByPath, getRouteById } from './utils/navigationRouter';
 import { safeFetchJson } from './utils/safeFetch';
@@ -58,6 +59,7 @@ export default function App() {
   });
   const isNavigatingRef = useRef(false);
   const heroBlockRef = useRef<HTMLDivElement | null>(null);
+  const menuMutationEpochRef = useRef(0);
 
   const [currentUser, setCurrentUser] = useState<CustomerUser | null>(() => {
     try {
@@ -417,18 +419,19 @@ export default function App() {
       }
     });
 
-    let firestoreMenuLoaded = false;
+    let firestoreLiveMenuLoaded = false;
     let firestoreGalleryLoaded = false;
     let firestoreSiteInfoLoaded = false;
     let firestoreCategoriesLoaded = false;
+    const menuFetchStartEpoch = menuMutationEpochRef.current;
 
-    // 2. Fetch menu items from backend API (only if Firestore has not already delivered live items)
-    safeFetchJson<{ items?: MenuItem[] }>('/api/settings/menu', { cache: 'no-store' }).then(data => {
-      if (firestoreMenuLoaded) return;
-      if (data && Array.isArray(data.items) && data.items.length > 0) {
-        const normalizedItems = normalizeMenuItems(data.items);
+    // 2. Fetch menu items from backend API (only if live non-cache Firestore has not delivered and no local mutation occurred)
+    safeFetchJson<{ items?: MenuItem[] | null }>('/api/settings/menu', { cache: 'no-store' }).then(data => {
+      if (firestoreLiveMenuLoaded || menuMutationEpochRef.current !== menuFetchStartEpoch) return;
+      if (data && Array.isArray(data.items)) {
+        const normalizedItems = filterMenuItemsWithMutationGuards(normalizeMenuItems(data.items));
         setMenuItems(prev => {
-          if (firestoreMenuLoaded) return prev;
+          if (firestoreLiveMenuLoaded || menuMutationEpochRef.current !== menuFetchStartEpoch) return prev;
           return normalizedItems;
         });
         safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(normalizedItems));
@@ -436,9 +439,11 @@ export default function App() {
     });
 
     // 3. Subscribe to Firestore menu items in real-time
-    const unsubMenu = subscribeToMenuItems((items) => {
+    const unsubMenu = subscribeToMenuItems((items, meta) => {
       if (Array.isArray(items)) {
-        firestoreMenuLoaded = true;
+        if (!meta?.fromCache && !meta?.fromServerFallback) {
+          firestoreLiveMenuLoaded = true;
+        }
         setMenuItems(normalizeMenuItems(items));
       }
     });
@@ -532,6 +537,7 @@ export default function App() {
     updatedItems: MenuItem[],
     options?: { skipCloudBatch?: boolean }
   ) => {
+    menuMutationEpochRef.current += 1;
     setMenuItems(updatedItems);
     safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(updatedItems));
     if (!options?.skipCloudBatch) {
@@ -637,16 +643,27 @@ export default function App() {
     }
   }, [reservations]);
 
-  // Real-time Cloud Firestore subscription for Orders and Reservations
+  const activeTrackingOrderRef = useRef<Order | null>(activeTrackingOrder);
   useEffect(() => {
+    activeTrackingOrderRef.current = activeTrackingOrder;
+  }, [activeTrackingOrder]);
+
+  // Real-time Cloud Firestore subscription for Orders and Reservations (only active when Admin is open or tracking an order)
+  useEffect(() => {
+    const trackedOrderId = activeTrackingOrder?.id;
+    if (!isAdminOpen && !trackedOrderId) {
+      return;
+    }
+
     // 1. Subscribe to Cloud Firestore orders in real-time
     const unsubscribeOrders = subscribeToOrders((cloudOrders) => {
       if (cloudOrders && cloudOrders.length > 0) {
         setOrders(cloudOrders);
 
         // Also update active tracking order with latest status if exists
-        if (activeTrackingOrder?.id) {
-          const matched = cloudOrders.find((o: Order) => o.id === activeTrackingOrder.id);
+        const currentTracked = activeTrackingOrderRef.current;
+        if (currentTracked?.id) {
+          const matched = cloudOrders.find((o: Order) => o.id === currentTracked.id);
           if (matched) {
             if (matched.status === 'completed' || matched.status === 'cancelled') {
               setActiveTrackingOrder(null);
@@ -656,7 +673,7 @@ export default function App() {
               } catch {
                 // ignore
               }
-            } else if (matched.status !== activeTrackingOrder.status) {
+            } else if (matched.status !== currentTracked.status) {
               setActiveTrackingOrder(matched);
               try {
                 localStorage.setItem('deolinda_active_tracking_order', JSON.stringify(matched));
@@ -669,18 +686,20 @@ export default function App() {
       }
     });
 
-    // 2. Subscribe to Cloud Firestore reservations in real-time
-    const unsubscribeReservations = subscribeToReservations((cloudReservations) => {
-      if (cloudReservations && cloudReservations.length > 0) {
-        setReservations(cloudReservations);
-      }
-    });
+    // 2. Subscribe to Cloud Firestore reservations only when Admin panel is open
+    const unsubscribeReservations = isAdminOpen
+      ? subscribeToReservations((cloudReservations) => {
+          if (cloudReservations && cloudReservations.length > 0) {
+            setReservations(cloudReservations);
+          }
+        })
+      : () => {};
 
     return () => {
       unsubscribeOrders();
       unsubscribeReservations();
     };
-  }, [activeTrackingOrder?.id, activeTrackingOrder?.status]);
+  }, [isAdminOpen, activeTrackingOrder?.id]);
 
   // Fallback backend polling for server routes (only when admin session is active)
   const syncBackendData = async () => {

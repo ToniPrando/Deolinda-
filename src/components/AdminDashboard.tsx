@@ -198,9 +198,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       showToastSuccess(successMessage);
       return true;
     }
+    if (sync.serverSaved) {
+      showToastSuccess(
+        `${fallbackWarningPrefix} Dados gravados com segurança no banco do servidor${sync.quotaExceeded ? ' (cota diária do Firestore atingida hoje)' : ''}.`,
+        'Salvo no Servidor'
+      );
+      return true;
+    }
     showToastError(
-      `${fallbackWarningPrefix} O servidor local registrou, mas o Firestore não confirmou o envio${sync.errorMessage ? ` (${sync.errorMessage})` : ''}.`,
-      'Aviso de sincronização com Firestore'
+      `${fallbackWarningPrefix} O servidor não confirmou o salvamento${sync.errorMessage ? ` (${sync.errorMessage})` : ''}.`,
+      'Aviso de sincronização'
     );
     return false;
   };
@@ -209,17 +216,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return () => clearToastTimer();
   }, []);
 
-  // Contact messages from Fale Conosco
+  // Contact messages from Fale Conosco (only subscribe while Admin panel is open)
   const [contactMessages, setContactMessages] = useState<ContactMessageRecord[]>([]);
   const [messagesSearch, setMessagesSearch] = useState('');
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
     const unsub = subscribeToContactMessages((msgs) => {
       setContactMessages(msgs);
     });
     return () => unsub();
-  }, []);
+  }, [isOpen]);
 
   // ==========================================
   // MENU ITEMS STATE & CONTROLS
@@ -651,19 +659,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       };
 
       const persistedItem = await saveSingleMenuItemToFirestore(savedItem);
+      const syncStatus = getLastCloudSyncStatus();
 
       let updatedList: MenuItem[];
       if (editingItem) {
         updatedList = currentMenuItems.map(it => it.id === editingItem.id ? persistedItem : it);
-        setMenuNotice({ type: 'success', text: `Item "${persistedItem.name}" atualizado e enviado com sucesso ao Firestore!` });
+        setMenuNotice({
+          type: 'success',
+          text: syncStatus.firestoreSaved
+            ? `Item "${persistedItem.name}" atualizado e salvo no banco de dados com sucesso!`
+            : `Item "${persistedItem.name}" atualizado e salvo no servidor com sucesso!`
+        });
       } else {
         updatedList = [persistedItem, ...currentMenuItems];
-        setMenuNotice({ type: 'success', text: `Novo item "${persistedItem.name}" cadastrado e enviado com sucesso ao Firestore!` });
+        setMenuNotice({
+          type: 'success',
+          text: syncStatus.firestoreSaved
+            ? `Novo item "${persistedItem.name}" cadastrado e salvo no banco de dados com sucesso!`
+            : `Novo item "${persistedItem.name}" cadastrado e salvo no servidor com sucesso!`
+        });
       }
 
       showFirestoreOutcomeToast(
         `Prato "${persistedItem.name}" enviado e salvo com sucesso no Firestore!`,
-        `Prato "${persistedItem.name}" salvo localmente.`
+        `Prato "${persistedItem.name}" atualizado no cardápio!`
       );
 
       setCurrentMenuItems(updatedList);
@@ -700,7 +719,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setMenuNotice({ type: 'success', text: `Item "${name}" foi excluído com sucesso do cardápio!` });
       showFirestoreOutcomeToast(
         `Item "${name}" excluído com sucesso do Firestore!`,
-        `Item "${name}" removido localmente.`
+        `Item "${name}" excluído do cardápio!`
       );
       setTimeout(() => setMenuNotice(null), 5000);
     } catch (err: any) {

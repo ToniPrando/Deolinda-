@@ -1396,7 +1396,10 @@ app.post("/api/settings/menu-item", requireAdmin, async (req, res) => {
   try {
     const { item } = req.body || {};
     if (item && typeof item === "object" && typeof item.id === "string" && item.id.trim()) {
-      const processedItem = processMenuItemImage(item);
+      const processedItem = {
+        ...processMenuItemImage(item),
+        category: normalizeServerItemCategory(item.category)
+      };
       if (!Array.isArray(db.menuItems)) {
         db.menuItems = [];
       }
