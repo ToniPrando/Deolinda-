@@ -61,7 +61,7 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ siteInfo }) =>
 
   return (
     <section id="localizacao" className="pt-6 sm:pt-8 pb-12 sm:pb-16 bg-transparent text-[#181513] dark:text-[#FAF7F2] border-t border-[#EADFCF] dark:border-white/10 relative overflow-hidden scroll-mt-16 sm:scroll-mt-18 transition-colors duration-200">
-      <div className="w-full max-w-[820px] mx-auto px-4 sm:px-6 relative z-10">
+      <div className="w-full max-w-[1250px] mx-auto px-4 sm:px-6 relative z-10">
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-5 sm:mb-6">
@@ -78,7 +78,7 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ siteInfo }) =>
         </div>
 
         {/* Info Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 lg:gap-12 items-stretch">
           
           {/* Hours & Contact Info (Left 5 cols) */}
           <div className="md:col-span-5 flex flex-col">
@@ -181,11 +181,11 @@ export const LocationSection: React.FC<LocationSectionProps> = ({ siteInfo }) =>
             {/* Stylized Map View Graphic */}
             <div className="relative flex-1 w-full min-h-[180px] bg-[#FAF7F2] dark:bg-[#181513] flex items-center justify-center overflow-hidden group">
               <img
-                src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1200&q=80"
-                alt="Mapa da Região Deolinda Pizzaria"
-                className="w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-700"
+                src="/assets/aistudio/Captura_de_tela_2026-11-29_211216_e5dcb483.png"
+                alt="Mapa da Região Deolinda Pizzaria — Rua Santa Cruz, 232, Centro, Itu, SP"
+                className="w-full h-full object-cover opacity-95 group-hover:scale-105 transition-transform duration-700"
               />
-              <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px]" />
+              <div className="absolute inset-0 bg-white/5" />
 
               {/* Pin Center Marker - Centered Floating Button with GPS Navigation */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
