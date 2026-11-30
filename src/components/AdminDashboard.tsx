@@ -790,56 +790,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [postFormData, setPostFormData] = useState({
     imageUrl: '',
     caption: '',
-    author: '@deolindapizzaria',
-    tagsStr: '#FornoALegna, #DeolindaNapoletana, #430Graus',
-    timestamp: 'Recente'
+    author: '',
+    tagsStr: '',
+    timestamp: ''
   });
   const postImageInputRef = useRef<HTMLInputElement>(null);
-
-  const galleryPresets = [
-    { 
-      label: '🍕 Margherita Especial Verace', 
-      url: 'https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=800&q=80',
-      caption: 'A simplicidade da perfeição: Margherita Verace com molho San Marzano e Mozzarella di Bufala fresca. 72h de fermentação lenta.',
-      tagsStr: '#MargheritaVerace, #DeolindaNapoletana, #SanMarzano'
-    },
-    { 
-      label: '🔥 Forno Napolitano a 430°C', 
-      url: 'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?auto=format&fit=crop&w=800&q=80',
-      caption: 'Saindo agora do forno a lenha a 430°C! Massa aerada com marcas de leopardo na pedra vulcânica.',
-      tagsStr: '#FornoALegna, #PedraVulcanica, #430Graus'
-    },
-    { 
-      label: '✨ Mortadella & Burrata', 
-      url: 'https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=800&q=80',
-      caption: 'Mortadella Bologna com raspas de limão siciliano, pistache tostado e generosa burrata fresca.',
-      tagsStr: '#Mortadella, #Pistacchio, #Burrata'
-    },
-    { 
-      label: '🧀 Burrata ao Forno Borbulhante', 
-      url: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb22521?auto=format&fit=crop&w=800&q=80',
-      caption: 'Burrata ao Forno servida com focaccia crocante e tomates assados.',
-      tagsStr: '#BurrataAlForno, #Focaccia, #Antipasti'
-    },
-    { 
-      label: '🍷 Vinho Chianti & Salão', 
-      url: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80',
-      caption: 'Noite acolhedora com amigos, família, vinho italiano Chianti e o aroma inconfundível de lenha acesa.',
-      tagsStr: '#VinhoItaliano, #SalãoDeolinda, #MomentosEspeciais'
-    },
-    { 
-      label: '👐 Massa Aberta com as Mãos', 
-      url: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=800&q=80',
-      caption: 'Massa aberta artesanalmente com as mãos, respeitando cada alvéolo de ar de 72 horas de fermentação natural.',
-      tagsStr: '#MassaArtesanal, #LievitoMadre, #ArtePizzaiola'
-    },
-    { 
-      label: '🍰 Tiramisù da Nonna Deolinda', 
-      url: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=800&q=80',
-      caption: 'O autêntico Tiramisù da Nonna Deolinda com mascarpone aveludado e café espresso tirado na hora.',
-      tagsStr: '#Tiramisu, #NonnaDeolinda, #SobremesaArtesanal'
-    }
-  ];
 
   const openAddPostModal = () => {
     setEditingPost(null);
@@ -847,9 +802,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPostFormData({
       imageUrl: '',
       caption: '',
-      author: '@deolindapizzaria',
-      tagsStr: '#FornoALegna, #DeolindaNapoletana, #430Graus',
-      timestamp: 'Recente'
+      author: '',
+      tagsStr: '',
+      timestamp: ''
     });
     setIsPostModalOpen(true);
   };
@@ -860,9 +815,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPostFormData({
       imageUrl: post.imageUrl,
       caption: post.caption,
-      author: post.author || '@deolindapizzaria',
+      author: post.author || '',
       tagsStr: (post.tags || []).join(', '),
-      timestamp: post.timestamp || 'Recente'
+      timestamp: post.timestamp || ''
     });
     setIsPostModalOpen(true);
   };
@@ -912,7 +867,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       !rawUrl.includes('cdninstagram.com');
 
     if (isSocialPage) {
-      setPostFormError('O link informado é de uma página do Facebook/Instagram e não uma imagem direta. Para fotos das redes sociais, clique no botão "Arquivo" para enviar o arquivo da foto salvo no seu celular/computador, ou selecione uma foto pronta nas sugestões abaixo.');
+      setPostFormError('O link informado é de uma página do Facebook/Instagram e não uma imagem direta. Para fotos das redes sociais, clique no botão "Arquivo" para enviar o arquivo da foto salvo no seu celular/computador.');
       return;
     }
 
@@ -935,9 +890,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         id: editingPost ? editingPost.id : `post-${Date.now()}`,
         imageUrl: finalImageUrl,
         caption: postFormData.caption.trim() || 'Momento especial na Deolinda Pizzaria Napoletana 🍕❤️',
-        author: postFormData.author.trim() || '@deolindapizzaria',
-        timestamp: postFormData.timestamp.trim() || 'Recente',
-        tags: parsedTags.length > 0 ? parsedTags : ['#DeolindaNapoletana', '#FornoALegna', '#430Graus'],
+        author: postFormData.author.trim(),
+        timestamp: postFormData.timestamp.trim(),
+        tags: parsedTags,
         likes: editingPost?.likes ?? 100,
         isHotOutOfOven: false
       };
@@ -4401,20 +4356,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              {/* Wine Pairing */}
-              <div>
-                <label className="block font-bold text-[#181513] mb-1">
-                  Sugestão de Harmonização (Opcional)
-                </label>
-                <input
-                  type="text"
-                  value={itemFormData.pairing}
-                  onChange={(e) => setItemFormData({ ...itemFormData, pairing: e.target.value })}
-                  placeholder="Ex: Chianti Classico DOCG ou Chopp Artesanal"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E0D5C3] text-[#181513] focus:outline-none focus:ring-2 focus:ring-[#C24D2C]/30 focus:border-[#C24D2C]"
-                />
-              </div>
-
               {/* Image Input, File Upload & Presets */}
               <div className="space-y-2 pt-1 border-t border-[#E0D5C3]">
                 <label className="block font-bold text-[#181513]">
@@ -4711,33 +4652,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                  {/* Presets */}
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] font-semibold text-[#8C827A] uppercase tracking-wider">
-                      Sugestões Rápidas de Fotos da Deolinda:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {galleryPresets.map((preset, pIdx) => (
-                        <button
-                          key={pIdx}
-                          type="button"
-                          onClick={() => {
-                            setPostFormData(prev => ({
-                              ...prev,
-                              imageUrl: preset.url,
-                              caption: prev.caption.trim() ? prev.caption : preset.caption,
-                              tagsStr: preset.tagsStr
-                            }));
-                            setPostFormError(null);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] hover:bg-[#F0EAE1] text-[10px] font-medium text-[#5C554E] hover:text-[#181513] border border-[#E0D5C3] cursor-pointer transition-colors shadow-2xs"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {/* Live Image Preview */}
                   {postFormData.imageUrl && (
                     <div className="mt-2 relative h-48 rounded-xl overflow-hidden border border-[#E0D5C3] bg-black/5 group">
@@ -4775,33 +4689,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
 
-                {/* Author & Timestamp */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1">
-                      Autor (@perfil ou nome)
-                    </label>
-                    <input
-                      type="text"
-                      value={postFormData.author}
-                      onChange={(e) => setPostFormData(prev => ({ ...prev, author: e.target.value }))}
-                      placeholder="@deolindapizzaria"
-                      className="w-full px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E0D5C3] text-xs text-[#181513]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1">
-                      Momento / Horário
-                    </label>
-                    <input
-                      type="text"
-                      value={postFormData.timestamp}
-                      onChange={(e) => setPostFormData(prev => ({ ...prev, timestamp: e.target.value }))}
-                      placeholder="Recente, Há 1 hora, Ontem..."
-                      className="w-full px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E0D5C3] text-xs text-[#181513]"
-                    />
-                  </div>
+                {/* Author */}
+                <div>
+                  <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1">
+                    Autor (@perfil ou nome)
+                  </label>
+                  <input
+                    type="text"
+                    value={postFormData.author}
+                    onChange={(e) => setPostFormData(prev => ({ ...prev, author: e.target.value }))}
+                    placeholder="Ex: @deolindapizzaria"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E0D5C3] text-xs text-[#181513]"
+                  />
                 </div>
 
                 {/* Tags */}

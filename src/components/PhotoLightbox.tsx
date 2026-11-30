@@ -338,16 +338,24 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
           <div className="max-w-4xl mx-auto mb-3 bg-black/60 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 text-white animate-in slide-in-from-bottom-2 duration-200">
             <div className="flex items-center justify-between gap-3 mb-1.5 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-full bg-[#C24D2C] text-white font-bold text-xs flex items-center justify-center">
-                  {currentPost.author.charAt(1)?.toUpperCase() || 'D'}
-                </span>
-                <span className="font-semibold text-xs sm:text-sm text-white">
-                  {currentPost.author}
-                </span>
-                <span className="text-white/40 text-xs">•</span>
-                <span className="text-white/60 text-xs">
-                  {currentPost.timestamp}
-                </span>
+                {currentPost.author && (
+                  <>
+                    <span className="w-7 h-7 rounded-full bg-[#C24D2C] text-white font-bold text-xs flex items-center justify-center">
+                      {currentPost.author.replace(/^@/, '').charAt(0)?.toUpperCase() || 'D'}
+                    </span>
+                    <span className="font-semibold text-xs sm:text-sm text-white">
+                      {currentPost.author}
+                    </span>
+                  </>
+                )}
+                {currentPost.author && currentPost.timestamp && (
+                  <span className="text-white/40 text-xs">•</span>
+                )}
+                {currentPost.timestamp && (
+                  <span className="text-white/60 text-xs">
+                    {currentPost.timestamp}
+                  </span>
+                )}
               </div>
 
               <div className="text-[11px] text-[#C24D2C] font-semibold flex items-center gap-1">

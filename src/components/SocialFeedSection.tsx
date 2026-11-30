@@ -172,9 +172,11 @@ export const SocialFeedSection: React.FC<SocialFeedSectionProps> = ({ posts }) =
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-75 group-hover:opacity-90 transition-opacity pointer-events-none" />
 
                   {/* Tag do Autor no topo direito */}
-                  <div className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] sm:text-[11px] font-semibold border border-white/20 pointer-events-none">
-                    {post.author}
-                  </div>
+                  {post.author && (
+                    <div className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] sm:text-[11px] font-semibold border border-white/20 pointer-events-none">
+                      {post.author}
+                    </div>
+                  )}
 
                   {/* Selo No Forno */}
                   {post.isHotOutOfOven && (
@@ -193,9 +195,11 @@ export const SocialFeedSection: React.FC<SocialFeedSectionProps> = ({ posts }) =
 
                   {/* Informações da Base da Foto */}
                   <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-white text-[11px] pointer-events-none">
-                    <span className="text-white/90 bg-black/55 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px]">
-                      {post.timestamp}
-                    </span>
+                    {post.timestamp ? (
+                      <span className="text-white/90 bg-black/55 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px]">
+                        {post.timestamp}
+                      </span>
+                    ) : <span />}
                     <span className="text-white/95 bg-black/55 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-1 group-hover:bg-[#C24D2C] transition-colors">
                       <Camera className="w-3 h-3" />
                       <span>Tela cheia</span>
@@ -210,18 +214,20 @@ export const SocialFeedSection: React.FC<SocialFeedSectionProps> = ({ posts }) =
                       {post.caption}
                     </p>
 
-                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#F0EAE1] dark:border-white/10">
-                      {(post.tags || []).slice(0, 3).map((tag, tIdx) => (
-                        <span key={tIdx} className="text-[11px] font-semibold text-[#C24D2C] dark:text-[#E5A93C]">
-                          {tag}
-                        </span>
-                      ))}
-                      {(post.tags || []).length > 3 && (
-                        <span className="text-[10px] font-medium text-[#8C827A] dark:text-[#A99E94]">
-                          +{(post.tags || []).length - 3}
-                        </span>
-                      )}
-                    </div>
+                    {(post.tags || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#F0EAE1] dark:border-white/10">
+                        {(post.tags || []).slice(0, 3).map((tag, tIdx) => (
+                          <span key={tIdx} className="text-[11px] font-semibold text-[#C24D2C] dark:text-[#E5A93C]">
+                            {tag}
+                          </span>
+                        ))}
+                        {(post.tags || []).length > 3 && (
+                          <span className="text-[10px] font-medium text-[#8C827A] dark:text-[#A99E94]">
+                            +{(post.tags || []).length - 3}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
