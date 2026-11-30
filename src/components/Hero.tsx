@@ -1,6 +1,5 @@
 import React from 'react';
 import { TricolorBands } from './TricolorBands';
-import { DeolindaLogotype } from './DeolindaLogotype';
 import { SiteInfo } from '../types';
 import { useTheme } from '../context/ThemeContext';
 
@@ -19,8 +18,6 @@ interface HeroProps {
 export const Hero: React.FC<HeroProps> = ({
   customLogoUrl,
   customLogoScale = 100,
-  customEmblemUrl,
-  isEmblemEnabled = true,
   siteInfo
 }) => {
   const { isDark } = useTheme();
@@ -28,44 +25,28 @@ export const Hero: React.FC<HeroProps> = ({
   const logoScaleFactor = clampedScale / 100;
 
   return (
-    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-2 sm:pt-3 pb-0 overflow-x-clip transition-colors duration-200">
-      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 sm:pt-1 pb-0">
+    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-1 sm:pt-1.5 pb-0 overflow-x-clip transition-colors duration-200">
+      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
 
-        {/* Coluna Esquerda: Logo junto e centralizado com o texto próximo à margem esquerda | Coluna Direita: Foto próxima ao cabeçalho */}
+        {/* Coluna Esquerda: Logo junto e centralizado com o texto próximo ao cabeçalho | Coluna Direita: Foto próxima ao cabeçalho */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Logo + Texto centralizados juntos no lado esquerdo; no celular ocupa a tela inicial com folga superior */}
-          <div className="md:col-span-6 min-h-[calc(100svh-4.5rem)] md:min-h-0 flex flex-col items-center justify-center md:justify-start text-center pt-6 pb-4 sm:pt-8 sm:pb-6 md:pt-6 md:pb-0">
+          {/* Coluna Esquerda: Logo + Texto centralizados juntos e próximos ao cabeçalho */}
+          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-1 pb-6 sm:pt-1.5 sm:pb-6 md:pt-0.5 md:pb-0">
             {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável via ADM) */}
-            <div className="w-full flex justify-center mb-4 sm:mb-5 group">
+            <div className="w-full flex justify-center mb-3 sm:mb-4 group">
               <div
                 style={{ '--logo-scale': String(logoScaleFactor) } as React.CSSProperties}
-                className="relative w-[calc(134px*var(--logo-scale,1))] max-w-[88vw] aspect-square sm:w-[calc(141px*var(--logo-scale,1))] md:w-[calc(120px*var(--logo-scale,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
+                className="relative w-[calc(134px*var(--logo-scale,1))] max-w-[88vw] sm:w-[calc(141px*var(--logo-scale,1))] md:w-[calc(120px*var(--logo-scale,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
               >
                 <img
                   src={customLogoUrl || "/deolinda_logo.png"}
                   alt="Logo Deolinda Pizzaria"
-                  className="w-full h-full object-contain filter drop-shadow-xs"
+                  className="w-full h-auto object-contain filter drop-shadow-xs"
                   loading="eager"
                   referrerPolicy="no-referrer"
                 />
               </div>
-            </div>
-
-            {/* Imagem / Letreiro Vetorizado (-20% no celular, -50% no desktop) */}
-            <div className="flex flex-col items-center justify-center w-full max-w-lg mb-4">
-              {customEmblemUrl && isEmblemEnabled !== false ? (
-                <img
-                  src={customEmblemUrl}
-                  alt="Emblema Deolinda Pizzaria"
-                  className="h-[50px] sm:h-[55px] md:h-14 w-auto max-w-full object-contain object-center filter drop-shadow-xs hover:scale-105 transition-transform duration-300"
-                />
-              ) : (
-                <DeolindaLogotype
-                  variant={isDark ? 'white' : 'original'}
-                  className="h-[33px] sm:h-[35px] md:h-7 w-auto max-w-[56vw] sm:max-w-[260px] md:max-w-[180px] drop-shadow-xs hover:scale-105 transition-transform duration-300"
-                />
-              )}
             </div>
 
             {/* Identidade italiana vetorizada */}
