@@ -38,7 +38,8 @@ import {
   enqueueEmblemSave,
   enqueueGalleryPostsSave,
   DEFAULT_LOGO_SCALE,
-  normalizeLogoScale
+  normalizeLogoScale,
+  safeSetLocalStorage
 } from './services/firebaseService';
 import { navigateToSection, getRouteByPath, getRouteById } from './utils/navigationRouter';
 import { safeFetchJson } from './utils/safeFetch';
@@ -401,26 +402,21 @@ export default function App() {
     let firestoreCategoriesLoaded = false;
 
     // 2. Fetch menu items from backend API (only if Firestore has not already delivered live items)
-    safeFetchJson<{ items?: MenuItem[] }>('/api/settings/menu').then(data => {
+    safeFetchJson<{ items?: MenuItem[] }>('/api/settings/menu', { cache: 'no-store' }).then(data => {
       if (firestoreMenuLoaded) return;
       if (data && Array.isArray(data.items) && data.items.length > 0) {
         const normalizedItems = normalizeMenuItems(data.items);
         setMenuItems(prev => {
           if (firestoreMenuLoaded) return prev;
-          if (prev.length > normalizedItems.length && prev !== MENU_ITEMS) {
-            return prev;
-          }
           return normalizedItems;
         });
-        try {
-          localStorage.setItem('deolinda_custom_menu_items', JSON.stringify(normalizedItems));
-        } catch {}
+        safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(normalizedItems));
       }
     });
 
     // 3. Subscribe to Firestore menu items in real-time
     const unsubMenu = subscribeToMenuItems((items) => {
-      if (items && items.length > 0) {
+      if (Array.isArray(items)) {
         firestoreMenuLoaded = true;
         setMenuItems(normalizeMenuItems(items));
       }
@@ -516,9 +512,7 @@ export default function App() {
     options?: { skipCloudBatch?: boolean }
   ) => {
     setMenuItems(updatedItems);
-    try {
-      localStorage.setItem('deolinda_custom_menu_items', JSON.stringify(updatedItems));
-    } catch {}
+    safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(updatedItems));
     if (!options?.skipCloudBatch) {
       enqueueMenuItemsBatchSave(updatedItems);
     }

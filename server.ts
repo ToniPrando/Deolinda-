@@ -92,7 +92,7 @@ app.use("/api", (req, res, next) => {
 
   const isPublicCacheableGet =
     req.method === "GET" &&
-    (req.path === "/health" || req.path.startsWith("/settings/"));
+    req.path === "/health";
 
   if (isPublicCacheableGet) {
     res.setHeader("Cache-Control", "public, max-age=5, stale-while-revalidate=30");
@@ -354,10 +354,26 @@ const initialCustomers = [
 // ==========================================
 // PASSWORD HASHING & ADMIN TOKEN AUTH
 // ==========================================
+function getOrCreateSessionSecret(): string {
+  const envSecret = (process.env.SESSION_SECRET || "").trim();
+  if (envSecret) return envSecret;
+  try {
+    const secretPath = path.join(DATA_DIR, ".session_secret");
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, "utf-8").trim();
+      if (existing.length >= 32) return existing;
+    }
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const generated = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(secretPath, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString("hex");
+  }
+}
+
 const ENV_ADMIN_PASSCODE = (process.env.ADMIN_PASSCODE || "").trim();
-const SESSION_SECRET =
-  (process.env.SESSION_SECRET || "").trim() ||
-  crypto.randomBytes(32).toString("hex");
+const SESSION_SECRET = getOrCreateSessionSecret();
 const ADMIN_TOKEN_TTL_SEC = 8 * 60 * 60; // 8 hours
 const revokedAdminTokenIds = new Set<string>();
 
@@ -482,6 +498,7 @@ let db: InternalDatabase = {
 
 let isDbWriting = false;
 let isDbDirty = false;
+let activeFlushPromise: Promise<void> | null = null;
 const publicSettingsCache = new Map<string, string>();
 
 function invalidateSettingsCache(key?: string) {
@@ -492,31 +509,43 @@ function invalidateSettingsCache(key?: string) {
   }
 }
 
-async function flushDatabaseWriteQueue(): Promise<void> {
-  if (isDbWriting) return;
+function flushDatabaseWriteQueue(): Promise<void> {
+  if (activeFlushPromise) return activeFlushPromise;
   isDbWriting = true;
-  try {
-    while (isDbDirty) {
-      isDbDirty = false;
-      const snapshot = JSON.stringify(db, null, 2);
-      await fs.promises.mkdir(DATA_DIR, { recursive: true });
-      const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
-      await fs.promises.writeFile(tmpFile, snapshot, "utf-8");
-      await fs.promises.rename(tmpFile, DB_FILE);
+  activeFlushPromise = (async () => {
+    try {
+      while (isDbDirty) {
+        isDbDirty = false;
+        const snapshot = JSON.stringify(db, null, 2);
+        await fs.promises.mkdir(DATA_DIR, { recursive: true });
+        const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
+        await fs.promises.writeFile(tmpFile, snapshot, "utf-8");
+        await fs.promises.rename(tmpFile, DB_FILE);
+      }
+    } catch (err) {
+      console.error("[Internal DB] Failed async atomic database save:", err);
+    } finally {
+      isDbWriting = false;
+      activeFlushPromise = null;
+      if (isDbDirty) {
+        void flushDatabaseWriteQueue();
+      }
     }
-  } catch (err) {
-    console.error("[Internal DB] Failed async atomic database save:", err);
-  } finally {
-    isDbWriting = false;
-    if (isDbDirty) {
-      void flushDatabaseWriteQueue();
-    }
-  }
+  })();
+  return activeFlushPromise;
 }
 
 function saveDatabase() {
   isDbDirty = true;
   void flushDatabaseWriteQueue();
+}
+
+async function saveDatabaseAndFlush(): Promise<void> {
+  isDbDirty = true;
+  await flushDatabaseWriteQueue();
+  while (isDbDirty || isDbWriting) {
+    await flushDatabaseWriteQueue();
+  }
 }
 
 function sanitizeCustomerRecordForStorage(c: any): any {
@@ -1331,14 +1360,14 @@ app.post("/api/settings/upload-gallery-image", requireAdmin, async (req, res) =>
   }
 });
 
-app.post("/api/settings/menu", requireAdmin, (req, res) => {
+app.post("/api/settings/menu", requireAdmin, async (req, res) => {
   try {
     const { items } = req.body || {};
     if (Array.isArray(items) && items.length <= 500) {
       const processedItems = items.map(processMenuItemImage);
       db.menuItems = processedItems;
       invalidateSettingsCache("menu");
-      saveDatabase();
+      await saveDatabaseAndFlush();
       return res.json({ success: true, count: processedItems.length });
     }
     return res.status(400).json({ error: "Lista de itens inválida." });
@@ -1349,7 +1378,7 @@ app.post("/api/settings/menu", requireAdmin, (req, res) => {
 });
 
 // Single Menu Item Upsert (Add/Edit individual item)
-app.post("/api/settings/menu-item", requireAdmin, (req, res) => {
+app.post("/api/settings/menu-item", requireAdmin, async (req, res) => {
   try {
     const { item } = req.body || {};
     if (item && typeof item === "object" && typeof item.id === "string" && item.id.trim()) {
@@ -1364,7 +1393,7 @@ app.post("/api/settings/menu-item", requireAdmin, (req, res) => {
         db.menuItems = [processedItem, ...db.menuItems];
       }
       invalidateSettingsCache("menu");
-      saveDatabase();
+      await saveDatabaseAndFlush();
       return res.json({ success: true, item: processedItem, totalCount: db.menuItems.length });
     }
     return res.status(400).json({ error: "Item inválido." });
@@ -1375,13 +1404,16 @@ app.post("/api/settings/menu-item", requireAdmin, (req, res) => {
 });
 
 // Single Menu Item Delete
-app.delete("/api/settings/menu-item/:id", requireAdmin, (req, res) => {
+app.delete("/api/settings/menu-item/:id", requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    if (id && Array.isArray(db.menuItems)) {
+    if (id) {
+      if (!Array.isArray(db.menuItems)) {
+        db.menuItems = [];
+      }
       db.menuItems = db.menuItems.filter((it: any) => it.id !== id);
       invalidateSettingsCache("menu");
-      saveDatabase();
+      await saveDatabaseAndFlush();
       return res.json({ success: true, deletedId: id, totalCount: db.menuItems.length });
     }
     return res.json({ success: true });

@@ -230,7 +230,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   useEffect(() => {
-    if (menuItems && menuItems.length > 0) {
+    if (Array.isArray(menuItems)) {
       setCurrentMenuItems(normalizeMenuItems(menuItems));
     }
   }, [menuItems]);
@@ -4272,6 +4272,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <input
                     type="text"
                     required
+                    maxLength={120}
                     value={itemFormData.name}
                     onChange={(e) => setItemFormData({ ...itemFormData, name: e.target.value })}
                     placeholder="Ex: Pizza Burrata & Trufas"
