@@ -35,8 +35,8 @@ export const Hero: React.FC<HeroProps> = ({
         {/* Coluna Esquerda: Logo junto e centralizado com o texto próximo ao cabeçalho | Coluna Direita: Foto próxima ao cabeçalho */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Logo + Texto centralizados juntos e próximos ao cabeçalho */}
-          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-1 pb-6 sm:pt-1.5 sm:pb-6 md:pt-0.5 md:pb-0">
+          {/* Coluna Esquerda: Logo + Texto centralizados juntos (no celular com ~2 parágrafos de distância do cabeçalho) */}
+          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-14 pb-6 sm:pt-16 sm:pb-6 md:pt-0.5 md:pb-0">
             {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável separadamente via ADM) */}
             <div className="w-full flex justify-center mb-4 sm:mb-5 group">
               <div
