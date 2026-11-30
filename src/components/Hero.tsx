@@ -25,7 +25,7 @@ export const Hero: React.FC<HeroProps> = ({
   const logoScaleFactor = clampedScale / 100;
 
   return (
-    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-1 sm:pt-1.5 pb-0 overflow-x-clip transition-colors duration-200">
+    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-1 sm:pt-1.5 pb-14 sm:pb-16 md:pb-0 overflow-x-clip transition-colors duration-200">
       <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
 
         {/* Coluna Esquerda: Logo junto e centralizado com o texto próximo ao cabeçalho | Coluna Direita: Foto próxima ao cabeçalho */}
