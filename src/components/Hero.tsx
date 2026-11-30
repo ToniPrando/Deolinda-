@@ -1,7 +1,5 @@
 import React from 'react';
-import { TricolorBands } from './TricolorBands';
 import { SiteInfo } from '../types';
-import { useTheme } from '../context/ThemeContext';
 
 interface HeroProps {
   onOpenMenu?: () => void;
@@ -22,7 +20,6 @@ export const Hero: React.FC<HeroProps> = ({
   customMobileLogoScale,
   siteInfo
 }) => {
-  const { isDark } = useTheme();
   const desktopScale = Math.max(50, Math.min(500, Number(customLogoScale) || 100));
   const mobileScale = Math.max(
     50,
@@ -41,7 +38,7 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Coluna Esquerda: Logo + Texto centralizados juntos e próximos ao cabeçalho */}
           <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-1 pb-6 sm:pt-1.5 sm:pb-6 md:pt-0.5 md:pb-0">
             {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável separadamente via ADM) */}
-            <div className="w-full flex justify-center mb-3 sm:mb-4 group">
+            <div className="w-full flex justify-center mb-4 sm:mb-5 group">
               <div
                 style={{
                   '--logo-scale-desktop': String(desktopScaleFactor),
@@ -57,17 +54,6 @@ export const Hero: React.FC<HeroProps> = ({
                   referrerPolicy="no-referrer"
                 />
               </div>
-            </div>
-
-            {/* Identidade italiana vetorizada */}
-            <div className="flex items-center justify-center gap-2 sm:gap-3.5 mt-0.5 mb-5 max-w-full">
-              <TricolorBands direction="left" theme={isDark ? 'dark' : 'light'} className="w-7 sm:w-16 md:w-20" />
-
-              <span className="text-xs sm:text-base md:text-lg tracking-[0.14em] sm:tracking-[0.3em] uppercase font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel drop-shadow-xs whitespace-nowrap">
-                {siteInfo?.heroSubBadge || 'Pizzaria Napoletana'}
-              </span>
-
-              <TricolorBands direction="right" theme={isDark ? 'dark' : 'light'} className="w-7 sm:w-16 md:w-20" />
             </div>
 
             {/* Subtitle */}
