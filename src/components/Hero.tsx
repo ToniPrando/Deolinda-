@@ -83,7 +83,7 @@ export const Hero: React.FC<HeroProps> = ({
 
           {/* Coluna Direita: Foto inteira visível com efeito Reveal fixo ao rolar + Descrição do Cornicione logo abaixo */}
           <aside className="md:col-span-6 self-start w-full flex justify-center md:justify-end">
-            <div className="w-full max-w-[540px] bg-white dark:bg-[#1B1815] border border-transparent dark:border-white/10 rounded-3xl overflow-clip transition-colors duration-200">
+            <div className="w-full max-w-[540px] bg-transparent rounded-3xl overflow-clip transition-colors duration-200">
               {/* Janela da foto com altura reduzida em 20% (681x650) mantendo o efeito Reveal */}
               <div className="relative w-full aspect-[681/650] overflow-clip rounded-3xl">
                 <div
@@ -103,7 +103,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <span className="sr-only">Cornicione da pizza napolitana</span>
               </div>
 
-              <div className="px-5 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-4 space-y-2.5 bg-white dark:bg-[#1B1815] border-t border-transparent dark:border-white/10 transition-colors duration-200">
+              <div className="px-5 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-4 space-y-2.5 bg-transparent transition-colors duration-200">
                 <h3 className="text-lg sm:text-xl font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel leading-snug text-center">
                   Você sabe oque é Cornicione?
                 </h3>
