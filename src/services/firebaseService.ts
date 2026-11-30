@@ -120,7 +120,7 @@ async function setDocWithTimeout(docRef: any, data: any, options?: { merge?: boo
 
 export const DEFAULT_LOGO_SCALE = 100;
 export const MIN_LOGO_SCALE = 50;
-export const MAX_LOGO_SCALE = 200;
+export const MAX_LOGO_SCALE = 500;
 
 export function normalizeLogoScale(value: unknown): number {
   const num = Number(value);
@@ -204,7 +204,7 @@ export async function saveLogoToFirestore(logoUrl: string | null, logoScale?: nu
 }
 
 /**
- * Saves only the logo display scale percentage (50–200%) to Cloud Firestore without altering logoUrl.
+ * Saves only the logo display scale percentage (50–500%) to Cloud Firestore without altering logoUrl.
  */
 export async function saveLogoScaleToFirestore(logoScale: number): Promise<void> {
   const normalizedScale = normalizeLogoScale(logoScale);

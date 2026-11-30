@@ -379,8 +379,8 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
             <div className="flex flex-col items-center gap-3 w-full">
               <div className="w-full min-h-[120px] flex items-center justify-center py-1">
                 <div
-                  style={{ width: `${previewPixelSize}px`, height: `${previewPixelSize}px` }}
-                  className="rounded-full bg-[#0D0B0A] border-2 border-[#E5A93C]/60 p-2 flex items-center justify-center overflow-hidden shadow-2xl transition-all duration-200 shrink-0"
+                  style={{ width: `${previewPixelSize}px` }}
+                  className="max-w-full aspect-square rounded-full bg-[#0D0B0A] border-2 border-[#E5A93C]/60 p-2 flex items-center justify-center overflow-hidden shadow-2xl transition-all duration-200 shrink-0"
                 >
                   <img
                     src={displayedPreviewSrc}

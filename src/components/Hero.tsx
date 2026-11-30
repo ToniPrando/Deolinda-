@@ -24,7 +24,7 @@ export const Hero: React.FC<HeroProps> = ({
   siteInfo
 }) => {
   const { isDark } = useTheme();
-  const clampedScale = Math.max(50, Math.min(200, Number(customLogoScale) || 100));
+  const clampedScale = Math.max(50, Math.min(500, Number(customLogoScale) || 100));
   const logoScaleFactor = clampedScale / 100;
 
   return (
@@ -40,7 +40,7 @@ export const Hero: React.FC<HeroProps> = ({
             <div className="w-full flex justify-center mb-4 sm:mb-5 group">
               <div
                 style={{ '--logo-scale': String(logoScaleFactor) } as React.CSSProperties}
-                className="relative w-[calc(134px*var(--logo-scale,1))] h-[calc(134px*var(--logo-scale,1))] max-w-[88vw] aspect-square sm:w-[calc(141px*var(--logo-scale,1))] sm:h-[calc(141px*var(--logo-scale,1))] md:w-[calc(120px*var(--logo-scale,1))] md:h-[calc(120px*var(--logo-scale,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale,1))] lg:h-[calc(136px*var(--logo-scale,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
+                className="relative w-[calc(134px*var(--logo-scale,1))] max-w-[88vw] aspect-square sm:w-[calc(141px*var(--logo-scale,1))] md:w-[calc(120px*var(--logo-scale,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
               >
                 <img
                   src={customLogoUrl || "/deolinda_logo.png"}

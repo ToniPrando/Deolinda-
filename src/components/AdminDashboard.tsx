@@ -3067,6 +3067,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span>Aumentar</span>
                     </button>
                   </div>
+
+                  <div className="flex items-center justify-between text-[10px] text-[#7A7067] px-0.5">
+                    <span>{MIN_LOGO_SCALE}% (Menor)</span>
+                    <span>{DEFAULT_LOGO_SCALE}% (Padrão)</span>
+                    <span>{MAX_LOGO_SCALE}% (Maior)</span>
+                  </div>
                 </div>
 
                 {/* Status info */}

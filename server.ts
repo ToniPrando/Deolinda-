@@ -598,7 +598,7 @@ function initDatabase() {
           menuCategories: Array.isArray(parsed.menuCategories) ? parsed.menuCategories : undefined,
           siteInfo: parsed.siteInfo || undefined,
           customLogo: parsed.customLogo !== undefined ? parsed.customLogo : null,
-          customLogoScale: typeof parsed.customLogoScale === "number" ? Math.max(50, Math.min(200, Math.round(parsed.customLogoScale))) : 100,
+          customLogoScale: typeof parsed.customLogoScale === "number" ? Math.max(50, Math.min(500, Math.round(parsed.customLogoScale))) : 100,
           customEmblem: parsed.customEmblem !== undefined ? parsed.customEmblem : null,
           customEmblemEnabled: parsed.customEmblemEnabled !== undefined ? parsed.customEmblemEnabled : true,
           adminPasswordHash,
@@ -1084,7 +1084,7 @@ function sendCachedJson(res: Response, cacheKey: string, computePayload: () => u
 function normalizeServerLogoScale(raw: unknown): number {
   const n = Number(raw);
   if (!Number.isFinite(n)) return 100;
-  return Math.max(50, Math.min(200, Math.round(n)));
+  return Math.max(50, Math.min(500, Math.round(n)));
 }
 
 // Custom Header Logo API
