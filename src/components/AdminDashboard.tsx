@@ -141,7 +141,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onLogoScaleUpdated,
   onMobileLogoScaleUpdated
 }) => {
-  const [activeTab, setActiveTab] = useState<'menu' | 'gallery' | 'messages' | 'branding' | 'siteInfo' | 'security'>('menu');
+  const [activeTab, setActiveTab] = useState<'menu' | 'gallery' | 'messages' | 'messageCenter' | 'branding' | 'siteInfo' | 'security'>('menu');
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const [, setLastSyncTime] = useState<string>('Agora');
 
@@ -234,20 +234,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // MENU ITEMS STATE & CONTROLS
   // ==========================================
   const [currentMenuItems, setCurrentMenuItems] = useState<MenuItem[]>(() => {
-    if (menuItems && menuItems.length > 0) return filterMenuItemsWithMutationGuards(normalizeMenuItems(menuItems));
+    if (Array.isArray(menuItems)) return filterMenuItemsWithMutationGuards(normalizeMenuItems(menuItems));
     try {
       const saved = localStorage.getItem('deolinda_custom_menu_items');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return filterMenuItemsWithMutationGuards(normalizeMenuItems(parsed));
+        if (Array.isArray(parsed)) return filterMenuItemsWithMutationGuards(normalizeMenuItems(parsed));
       }
     } catch {}
-    return MENU_ITEMS;
+    return filterMenuItemsWithMutationGuards(MENU_ITEMS);
   });
 
   useEffect(() => {
     if (Array.isArray(menuItems)) {
-      setCurrentMenuItems(normalizeMenuItems(menuItems));
+      setCurrentMenuItems(filterMenuItemsWithMutationGuards(normalizeMenuItems(menuItems)));
     }
   }, [menuItems]);
 
@@ -583,10 +583,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const openAddItemModal = () => {
     setEditingItem(null);
     setItemFormError(null);
+    const defaultCat =
+      selectedCategoryFilter !== 'all'
+        ? selectedCategoryFilter
+        : (currentCategories.find(c => c.id === 'pizzas_napoletanas')?.id || currentCategories[0]?.id || 'pizzas_napoletanas');
     setItemFormData({
       name: '',
       italianName: '',
-      category: (selectedCategoryFilter !== 'all' ? selectedCategoryFilter : 'pizzas_napoletanas') as CategoryType,
+      category: defaultCat as CategoryType,
       price: 'R$ 0,00',
       description: '',
       ingredientsStr: '',
@@ -623,8 +627,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
 
     const parsedPrice = parsePriceNumber(itemFormData.price);
-    if (parsedPrice <= 0) {
-      setItemFormError('Por favor, informe um valor de preço válido (ex: R$ 78,00).');
+    if (parsedPrice <= 0 || parsedPrice > 10000) {
+      setItemFormError('Por favor, informe um valor de preço válido entre R$ 0,01 e R$ 10.000,00.');
       return;
     }
 
@@ -1182,6 +1186,125 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // ==========================================
+  // MESSAGE CENTER (WHATSAPP) STATE & HANDLERS
+  // ==========================================
+  const [messageCenterNotice, setMessageCenterNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isSavingMessageCenter, setIsSavingMessageCenter] = useState(false);
+
+  const reservationMsgValue =
+    currentSiteInfo.reservationWhatsappMessage !== undefined
+      ? currentSiteInfo.reservationWhatsappMessage
+      : (DEFAULT_SITE_INFO.reservationWhatsappMessage || 'Quero reservar uma mesa.');
+
+  const menuItemMsgValue =
+    currentSiteInfo.menuItemWhatsappMessage !== undefined
+      ? currentSiteInfo.menuItemWhatsappMessage
+      : (DEFAULT_SITE_INFO.menuItemWhatsappMessage || 'Olá Deolinda Pizzaria! Gostaria de pedir: *{item}* ({preco}).');
+
+  const handleInsertMenuPlaceholder = (token: '{item}' | '{preco}') => {
+    const base = menuItemMsgValue;
+    const spacer = base && !base.endsWith(' ') && !base.endsWith('\n') ? ' ' : '';
+    handleUpdateSiteInfoField('menuItemWhatsappMessage', `${base}${spacer}${token}`);
+  };
+
+  const buildPreviewMenuItemMessage = (template: string) => {
+    const normalized = (template || '').trim() || DEFAULT_SITE_INFO.menuItemWhatsappMessage || '';
+    return normalized
+      .replace(/\{item\}|\{produto\}/gi, 'Margherita Napoletana')
+      .replace(/\{preco\}|\{preço\}|\{valor\}/gi, 'R$ 68,00');
+  };
+
+  const handleSaveMessageCenter = async () => {
+    setIsSavingMessageCenter(true);
+    showSavingToast('Salvando mensagens do WhatsApp no Firestore...');
+    try {
+      const nextReservationMsg =
+        (currentSiteInfo.reservationWhatsappMessage ?? DEFAULT_SITE_INFO.reservationWhatsappMessage ?? '').trim() ||
+        DEFAULT_SITE_INFO.reservationWhatsappMessage ||
+        'Quero reservar uma mesa.';
+      const nextMenuItemMsg =
+        (currentSiteInfo.menuItemWhatsappMessage ?? DEFAULT_SITE_INFO.menuItemWhatsappMessage ?? '').trim() ||
+        DEFAULT_SITE_INFO.menuItemWhatsappMessage ||
+        'Olá Deolinda Pizzaria! Gostaria de pedir: *{item}* ({preco}).';
+      const nextGeneralMsg =
+        (currentSiteInfo.whatsappMessage ?? DEFAULT_SITE_INFO.whatsappMessage ?? '').trim() ||
+        DEFAULT_SITE_INFO.whatsappMessage ||
+        '';
+      const nextWhatsappNumber =
+        (currentSiteInfo.whatsappNumber ?? DEFAULT_SITE_INFO.whatsappNumber ?? '').trim() ||
+        DEFAULT_SITE_INFO.whatsappNumber;
+
+      const infoToSave: SiteInfo = {
+        ...currentSiteInfo,
+        whatsappNumber: nextWhatsappNumber,
+        whatsappMessage: nextGeneralMsg,
+        reservationWhatsappMessage: nextReservationMsg,
+        menuItemWhatsappMessage: nextMenuItemMsg
+      };
+
+      setCurrentSiteInfo(infoToSave);
+      if (onSiteInfoUpdated) {
+        onSiteInfoUpdated(infoToSave, { skipCloudSync: true });
+      }
+      await saveSiteInfoToFirestore(infoToSave);
+      showFirestoreOutcomeToast(
+        'Mensagens da Central de Mensagens salvas no Firestore!',
+        'Mensagens salvas localmente.'
+      );
+      setMessageCenterNotice({
+        type: 'success',
+        text: 'Mensagens de Reservas e dos Itens do Cardápio atualizadas com sucesso!'
+      });
+      setTimeout(() => setMessageCenterNotice(null), 5000);
+    } catch (err: any) {
+      const errMsg = err?.message || 'Erro ao salvar mensagens. Tente novamente.';
+      setMessageCenterNotice({
+        type: 'error',
+        text: errMsg
+      });
+      showToastError(errMsg);
+    } finally {
+      setIsSavingMessageCenter(false);
+    }
+  };
+
+  const handleResetMessageCenterToDefault = async () => {
+    setIsSavingMessageCenter(true);
+    showSavingToast('Restaurando mensagens padrão no Firestore...');
+    try {
+      const infoToSave: SiteInfo = {
+        ...currentSiteInfo,
+        reservationWhatsappMessage: DEFAULT_SITE_INFO.reservationWhatsappMessage,
+        menuItemWhatsappMessage: DEFAULT_SITE_INFO.menuItemWhatsappMessage,
+        whatsappMessage: DEFAULT_SITE_INFO.whatsappMessage
+      };
+      setCurrentSiteInfo(infoToSave);
+      if (onSiteInfoUpdated) {
+        onSiteInfoUpdated(infoToSave, { skipCloudSync: true });
+      }
+      await saveSiteInfoToFirestore(infoToSave);
+      showFirestoreOutcomeToast(
+        'Mensagens restauradas para o padrão no Firestore!',
+        'Mensagens restauradas localmente.'
+      );
+      setMessageCenterNotice({
+        type: 'success',
+        text: 'Mensagens restauradas para os textos padrão da pizzaria!'
+      });
+      setTimeout(() => setMessageCenterNotice(null), 5000);
+    } catch (err: any) {
+      const errMsg = err?.message || 'Erro ao restaurar mensagens padrão.';
+      setMessageCenterNotice({
+        type: 'error',
+        text: errMsg
+      });
+      showToastError(errMsg);
+    } finally {
+      setIsSavingMessageCenter(false);
+    }
+  };
+
+  // ==========================================
   // BRANDING EMBLEM TOOL STATE
   // ==========================================
   const [emblemPreview, setEmblemPreview] = useState<string | null>(customEmblemUrl || null);
@@ -1456,6 +1579,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             { id: 'menu', label: `📝 Controle de Cardápio (${currentMenuItems.length})` },
             { id: 'gallery', label: `📸 Fotos dos Momentos (${currentSocialPosts.length})` },
             { id: 'messages', label: `📬 Mensagens Recebidas (${contactMessages.length})` },
+            { id: 'messageCenter', label: '💬 Central de Mensagens' },
             { id: 'siteInfo', label: '🌐 Informações do Site' },
             { id: 'branding', label: '🎨 Identidade & Logotipo' },
             { id: 'security', label: '🔒 Senha de Acesso ADM' }
@@ -1790,21 +1914,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {filteredAdminItems.length === 0 && (
-              <div className="bg-white rounded-3xl p-12 text-center border border-[#E0D5C3] max-w-md mx-auto my-8">
-                <UtensilsCrossed className="w-12 h-12 text-[#C24D2C] mx-auto mb-3 opacity-60" />
-                <h4 className="font-serif-italian text-lg font-bold text-[#181513] mb-1">
-                  Nenhum prato encontrado
-                </h4>
-                <p className="text-xs text-[#5C554E] mb-4">
-                  Não encontramos nenhum item correspondente aos filtros de busca.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => { setMenuSearch(''); setSelectedCategoryFilter('all'); }}
-                  className="px-4 py-2 rounded-xl bg-[#C24D2C] text-white text-xs font-bold uppercase"
-                >
-                  Limpar Filtros
-                </button>
+              <div className="bg-white rounded-3xl p-10 sm:p-12 text-center border border-[#E0D5C3] max-w-md mx-auto my-8 space-y-4">
+                <UtensilsCrossed className="w-12 h-12 text-[#C24D2C] mx-auto opacity-60" />
+                <div>
+                  <h4 className="font-serif-italian text-lg font-bold text-[#181513] mb-1">
+                    {currentMenuItems.length === 0
+                      ? 'Nenhum item cadastrado no cardápio'
+                      : 'Nenhum item encontrado'}
+                  </h4>
+                  <p className="text-xs text-[#5C554E]">
+                    {currentMenuItems.length === 0 || (!menuSearch.trim() && selectedCategoryFilter !== 'all')
+                      ? 'Cadastre novos pratos, pizzas, sobremesas ou bebidas manualmente abaixo.'
+                      : 'Não encontramos nenhum item correspondente aos filtros de busca.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={openAddItemModal}
+                    className="px-4 py-2.5 rounded-xl bg-[#C24D2C] hover:bg-[#A63A1E] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <Plus className="w-4 h-4 text-[#E5A93C]" />
+                    <span>Adicionar Novo Item</span>
+                  </button>
+                  {(menuSearch.trim() !== '' || selectedCategoryFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => { setMenuSearch(''); setSelectedCategoryFilter('all'); }}
+                      className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] hover:bg-[#EAE4D9] text-[#5C554E] border border-[#E0D5C3] text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      Limpar Filtros
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -2174,6 +2316,262 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             })()}
           </div>
         )}
+
+        {/* ========================================== */}
+        {/* Tab: Central de Mensagens (WhatsApp)       */}
+        {/* ========================================== */}
+        {activeTab === 'messageCenter' && (() => {
+          const cleanWaNumber = (currentSiteInfo.whatsappNumber || DEFAULT_SITE_INFO.whatsappNumber || '').replace(/\D/g, '');
+          const reservationPreviewText = reservationMsgValue.trim() || DEFAULT_SITE_INFO.reservationWhatsappMessage || '';
+          const menuItemPreviewText = buildPreviewMenuItemMessage(menuItemMsgValue);
+
+          return (
+            <div className="flex-1 p-4 sm:p-6 overflow-y-auto bg-[#F4EFE6] space-y-5">
+              {/* Notice Alert */}
+              {messageCenterNotice && (
+                <div className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 animate-in fade-in ${
+                  messageCenterNotice.type === 'success'
+                    ? 'bg-emerald-100 border border-emerald-300 text-emerald-900'
+                    : 'bg-rose-100 border border-rose-300 text-rose-900'
+                }`}>
+                  {messageCenterNotice.type === 'success' ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                  )}
+                  <span>{messageCenterNotice.text}</span>
+                </div>
+              )}
+
+              {/* Header Bar */}
+              <div className="bg-white rounded-3xl p-5 border border-[#E0D5C3] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2.5 mb-1">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-600/10 flex items-center justify-center text-emerald-700">
+                      <MessageSquare className="w-4 h-4" />
+                    </div>
+                    <h4 className="font-serif-italian text-xl font-bold text-[#181513]">
+                      Central de Mensagens (WhatsApp)
+                    </h4>
+                  </div>
+                  <p className="text-xs text-[#5C554E]">
+                    Personalize as mensagens automáticas enviadas pelo menu de Reservas e pelos botões de pedido no WhatsApp do cardápio.
+                  </p>
+                </div>
+
+                <div className="flex items-center flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleResetMessageCenterToDefault}
+                    disabled={isSavingMessageCenter}
+                    className="px-4 py-2.5 rounded-xl border border-[#E0D5C3] bg-white hover:bg-neutral-100 text-[#5C554E] hover:text-[#181513] font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#C24D2C]" />
+                    <span>Restaurar Padrões</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveMessageCenter}
+                    disabled={isSavingMessageCenter}
+                    className="px-5 py-2.5 rounded-2xl bg-[#C24D2C] hover:bg-[#A63A1E] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#C24D2C]/25 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingMessageCenter ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin text-[#E5A93C]" />
+                        <span>Salvando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 text-[#E5A93C]" />
+                        <span>Salvar Mensagens</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Editors Grid: Reservas & Itens do Cardápio */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {/* 1. Menu de Reservas */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E0D5C3] shadow-xs flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[#C24D2C]/10 flex items-center justify-center text-[#C24D2C] shrink-0">
+                        <Calendar className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h5 className="font-serif-italian text-lg font-bold text-[#181513]">
+                          Mensagem do Menu de Reservas
+                        </h5>
+                        <p className="text-xs text-[#5C554E] mt-0.5">
+                          Texto preenchido automaticamente quando o cliente clica em <strong>Reservas</strong> no menu superior (computador e celular).
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1.5">
+                        Texto da Mensagem de Reserva
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={reservationMsgValue}
+                        onChange={(e) => handleUpdateSiteInfoField('reservationWhatsappMessage', e.target.value)}
+                        placeholder="Ex: Quero reservar uma mesa."
+                        className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513] leading-relaxed focus:outline-hidden focus:border-[#C24D2C]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-[#FAF7F2] rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C554E]">
+                        Pré-visualização no WhatsApp
+                      </span>
+                      {cleanWaNumber && (
+                        <a
+                          href={`https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(reservationPreviewText)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Testar link</span>
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-sm text-[#181513] whitespace-pre-wrap leading-relaxed">
+                      {reservationPreviewText}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2. Botão de WhatsApp nos Itens do Cardápio */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E0D5C3] shadow-xs flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-600/10 flex items-center justify-center text-emerald-700 shrink-0">
+                        <UtensilsCrossed className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h5 className="font-serif-italian text-lg font-bold text-[#181513]">
+                          Mensagem dos Itens do Cardápio
+                        </h5>
+                        <p className="text-xs text-[#5C554E] mt-0.5">
+                          Modelo enviado ao clicar em <strong>Pedir</strong> ou <strong>Pedir no WhatsApp</strong> em qualquer pizza, entrada ou bebida.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label className="text-xs font-bold text-[#181513] uppercase tracking-wider">
+                          Modelo da Mensagem do Item
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleInsertMenuPlaceholder('{item}')}
+                            className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] hover:bg-[#EAE4D9] border border-[#E0D5C3] text-[11px] font-bold text-[#C24D2C] transition-colors cursor-pointer"
+                            title="Inserir o nome do item selecionado"
+                          >
+                            + {'{item}'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleInsertMenuPlaceholder('{preco}')}
+                            className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] hover:bg-[#EAE4D9] border border-[#E0D5C3] text-[11px] font-bold text-[#C24D2C] transition-colors cursor-pointer"
+                            title="Inserir o preço do item selecionado"
+                          >
+                            + {'{preco}'}
+                          </button>
+                        </div>
+                      </div>
+                      <textarea
+                        rows={4}
+                        value={menuItemMsgValue}
+                        onChange={(e) => handleUpdateSiteInfoField('menuItemWhatsappMessage', e.target.value)}
+                        placeholder="Ex: Olá Deolinda Pizzaria! Gostaria de pedir: *{item}* ({preco})."
+                        className="w-full px-4 py-3 rounded-2xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513] leading-relaxed focus:outline-hidden focus:border-[#C24D2C]"
+                      />
+                      <p className="text-[11px] text-[#5C554E] mt-1.5">
+                        Use <code className="px-1 py-0.5 rounded bg-[#FAF7F2] font-semibold text-[#181513]">{'{item}'}</code> para o nome do prato e <code className="px-1 py-0.5 rounded bg-[#FAF7F2] font-semibold text-[#181513]">{'{preco}'}</code> para o valor.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#FAF7F2] rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C554E]">
+                        Exemplo com Margherita Napoletana · R$ 68,00
+                      </span>
+                      {cleanWaNumber && (
+                        <a
+                          href={`https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(menuItemPreviewText)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Testar link</span>
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-sm text-[#181513] whitespace-pre-wrap leading-relaxed">
+                      {menuItemPreviewText}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Número do WhatsApp & Mensagem Geral de Contato */}
+              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E0D5C3] shadow-xs space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#C24D2C]/10 flex items-center justify-center text-[#C24D2C] shrink-0">
+                    <Phone className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="font-serif-italian text-lg font-bold text-[#181513]">
+                      Número de Destino e Mensagem Geral de Atendimento
+                    </h5>
+                    <p className="text-xs text-[#5C554E] mt-0.5">
+                      Número que recebe os pedidos e reservas, além da mensagem padrão usada no botão geral de contato do site.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1.5">
+                      Número do WhatsApp (com DDI e DDD)
+                    </label>
+                    <input
+                      type="text"
+                      value={currentSiteInfo.whatsappNumber ?? DEFAULT_SITE_INFO.whatsappNumber}
+                      onChange={(e) => handleUpdateSiteInfoField('whatsappNumber', e.target.value)}
+                      placeholder="Ex: 5511974099864"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513] focus:outline-hidden focus:border-[#C24D2C]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#181513] uppercase tracking-wider mb-1.5">
+                      Mensagem Padrão do Botão Geral de WhatsApp
+                    </label>
+                    <input
+                      type="text"
+                      value={currentSiteInfo.whatsappMessage ?? DEFAULT_SITE_INFO.whatsappMessage}
+                      onChange={(e) => handleUpdateSiteInfoField('whatsappMessage', e.target.value)}
+                      placeholder="Ex: Olá! Gostaria de falar com a Deolinda Pizzaria."
+                      className="w-full px-4 py-2.5 rounded-2xl bg-[#FAF7F2] border border-[#E0D5C3] text-sm text-[#181513] focus:outline-hidden focus:border-[#C24D2C]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ========================================== */}
         {/* Tab 3: Informações do Site (Completo)      */}

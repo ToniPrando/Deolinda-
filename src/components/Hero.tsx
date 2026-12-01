@@ -31,9 +31,9 @@ export const Hero: React.FC<HeroProps> = ({
   const mobileScaleFactor = mobileScale / 100;
 
   return (
-    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-6 sm:pt-8 lg:pt-10 pb-14 sm:pb-16 md:pb-4 overflow-x-clip transition-colors duration-200">
+    <section className="relative flex flex-col bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-4 sm:pt-6 lg:pt-8 pb-14 sm:pb-16 md:pb-4 overflow-x-clip transition-colors duration-200">
       {/* 1. Logo Principal centralizado abaixo do cabeçalho e do menu (escalável separadamente para computador e celular via ADM) */}
-      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-10 sm:pt-12 md:pt-2 pb-5 sm:pb-6 lg:pb-7 flex justify-center group">
+      <div className="order-1 relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-3 md:pt-2 pb-4 sm:pb-6 lg:pb-7 flex justify-center group">
         <div
           style={{
             '--logo-scale-desktop': String(desktopScaleFactor),
@@ -44,15 +44,21 @@ export const Hero: React.FC<HeroProps> = ({
           <img
             src={customLogoUrl || "/deolinda_logo.png"}
             alt="Logo Deolinda Pizzaria"
-            className="w-full h-auto object-contain filter drop-shadow-xs"
+            className="w-full h-auto object-contain filter drop-shadow-xs block"
             loading="eager"
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.src.endsWith('/deolinda_logo.png')) {
+                img.src = '/deolinda_logo.png';
+              }
+            }}
           />
         </div>
       </div>
 
       {/* 2. Faixa de Vídeo em toda a extensão da tela (celular e computador), logo abaixo do logotipo */}
-      <div className="relative z-10 w-full overflow-hidden bg-[#12100E] border-y border-[#E0D5C3]/60 dark:border-white/10 shadow-md mb-8 sm:mb-10 lg:mb-12">
+      <div className="order-2 relative z-10 w-full overflow-hidden bg-[#12100E] border-y border-[#E0D5C3]/60 dark:border-white/10 shadow-md mb-8 sm:mb-10 lg:mb-12">
         <div className="relative w-full aspect-[6/5] sm:aspect-[4/3] md:aspect-auto md:h-[280px] lg:h-[320px] xl:h-[360px] overflow-hidden">
           <video
             src={HERO_VIDEO_SRC}
@@ -68,7 +74,7 @@ export const Hero: React.FC<HeroProps> = ({
       </div>
 
       {/* 3. Grade principal abaixo da faixa de vídeo: Texto à esquerda | Foto e Cornicione à direita */}
-      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
+      <div className="order-3 relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start md:items-center">
 
           {/* Coluna Esquerda: Texto centralizado */}

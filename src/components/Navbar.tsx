@@ -30,7 +30,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     rawWhatsAppDigits.length === 10 || rawWhatsAppDigits.length === 11
       ? `55${rawWhatsAppDigits}`
       : rawWhatsAppDigits || '5511915331853';
-  const reservationWhatsAppUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent('Quero reservar uma mesa.')}`;
+  const reservationText =
+    (siteInfo?.reservationWhatsappMessage || '').trim() || 'Quero reservar uma mesa.';
+  const reservationWhatsAppUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(reservationText)}`;
 
   useEffect(() => {
     const handleScroll = () => {

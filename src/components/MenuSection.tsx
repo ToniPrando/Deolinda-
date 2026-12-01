@@ -79,6 +79,26 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
 
   const currentItems = menuItems || MENU_ITEMS;
 
+  const whatsappDigits = (() => {
+    const raw = (siteInfo?.whatsappNumber || '5511915331853').replace(/\D/g, '');
+    if (raw.length === 10 || raw.length === 11) return `55${raw}`;
+    return raw || '5511915331853';
+  })();
+
+  const buildMenuItemWhatsappUrl = (itemName: string, itemPrice: number) => {
+    const template =
+      (siteInfo?.menuItemWhatsappMessage || '').trim() ||
+      'Olá Deolinda Pizzaria! Gostaria de pedir: *{item}* ({preco}).';
+    const formattedPrice = formatBRL(itemPrice);
+    const message = template
+      .replace(/\{item\}/gi, itemName)
+      .replace(/\{produto\}/gi, itemName)
+      .replace(/\{preco\}/gi, formattedPrice)
+      .replace(/\{preço\}/gi, formattedPrice)
+      .replace(/\{valor\}/gi, formattedPrice);
+    return `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(message)}`;
+  };
+
   const filteredItems = useMemo(() => {
     const matched = currentItems.filter((item) => {
       const itemCat = String(normalizeMenuItemCategory(item.category) || '').trim().toLowerCase();
@@ -254,21 +274,25 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
           >
             <UtensilsCrossed className="w-12 h-12 text-[#C24D2C] mx-auto mb-3 opacity-60" />
             <h3 className="font-serif-italian text-xl font-bold text-[#181513] dark:text-[#FAF7F2] mb-2">
-              Nenhum item encontrado
+              {currentItems.length === 0 ? 'Cardápio em atualização' : 'Nenhum item encontrado'}
             </h3>
             <p className="text-sm text-[#5C554E] dark:text-[#C2B8AD] mb-4">
-              Não encontramos nenhum prato com os filtros selecionados.
+              {currentItems.length === 0
+                ? 'Em breve novos pratos artesanais serão adicionados ao cardápio.'
+                : 'Não encontramos nenhum prato com os filtros selecionados.'}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCategory('all');
-                setSearchQuery('');
-              }}
-              className="px-4 py-2 rounded-full bg-[#C24D2C] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
-            >
-              Limpar Filtros
-            </button>
+            {(selectedCategory !== 'all' || searchQuery.trim() !== '') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setSearchQuery('');
+                }}
+                className="px-4 py-2 rounded-full bg-[#C24D2C] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                {currentItems.length > 0 && !searchQuery.trim() ? 'Ver Todo o Cardápio' : 'Limpar Filtros'}
+              </button>
+            )}
           </motion.div>
         ) : (
           <div
@@ -335,7 +359,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                     </span>
 
                     <a
-                      href={`https://wa.me/${siteInfo?.whatsappNumber || '5511915331853'}?text=${encodeURIComponent(`Olá Deolinda Pizzaria! Gostaria de pedir: *${item.name}* (${formatBRL(item.price)}).`)}`}
+                      href={buildMenuItemWhatsappUrl(item.name, item.price)}
                       target="_blank"
                       rel="noopener noreferrer"
                       title={`Pedir ${item.name} no WhatsApp`}
@@ -494,7 +518,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                 </span>
 
                 <a
-                  href={"https://wa.me/" + (siteInfo?.whatsappNumber || "5511915331853") + "?text=" + encodeURIComponent("Olá Deolinda Pizzaria! Gostaria de pedir: *" + viewingItem.name + "* (" + formatBRL(viewingItem.price) + ").")}
+                  href={buildMenuItemWhatsappUrl(viewingItem.name, viewingItem.price)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title={"Pedir " + viewingItem.name + " no WhatsApp"}

@@ -20,6 +20,8 @@ export const DEFAULT_SITE_INFO: SiteInfo = {
   phone: '(11) 91533-1853',
   whatsappNumber: '5511915331853',
   whatsappMessage: 'Olá Deolinda Pizzaria! Gostaria de informações.',
+  reservationWhatsappMessage: 'Quero reservar uma mesa.',
+  menuItemWhatsappMessage: 'Olá Deolinda Pizzaria! Gostaria de pedir: *{item}* ({preco}).',
   instagramHandle: '@deolindapizzaria',
   instagramUrl: 'https://www.instagram.com/deolindapizzaria/',
   facebookUrl: 'https://www.facebook.com/p/Deolinda-Pizzeria-61593126269315/',

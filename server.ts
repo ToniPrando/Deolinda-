@@ -1301,9 +1301,32 @@ function getServerCategorySortOrder(category: any): number {
   }
 }
 
+const EXCLUDED_SERVER_MENU_ITEM_IDS = new Set([
+  "item-1793658088769",
+  "item-1793658008343",
+  "item-1793658171530",
+  "item-1793658245021",
+  "item-1793658314659",
+  "item-1793658378706",
+  "item-1793724294044",
+  "item-1793732250442",
+  "item-1793732328548",
+  "item-1793732389388",
+  "item-1793732895049",
+  "item-1793733922625",
+  "item-1793733986036",
+  "item-1793829058288",
+  "item-1793829180298",
+  "item-1793829274141",
+  "item-1793829378086",
+  "item-1794960529162",
+  "item-1794960946545"
+]);
+
 function isExcludedServerMenuItem(it: any): boolean {
   if (!it || typeof it !== "object") return false;
-  if (String(it.id || "").trim() === "item-1793658088769") return true;
+  const id = String(it.id || "").trim();
+  if (id && EXCLUDED_SERVER_MENU_ITEM_IDS.has(id)) return true;
   const norm = String(it.name || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

@@ -146,6 +146,8 @@ export interface SiteInfo {
   phone: string;
   whatsappNumber: string;
   whatsappMessage: string;
+  reservationWhatsappMessage?: string;
+  menuItemWhatsappMessage?: string;
   instagramHandle: string;
   instagramUrl: string;
   facebookUrl?: string;
