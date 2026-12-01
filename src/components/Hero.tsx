@@ -14,6 +14,8 @@ interface HeroProps {
   siteInfo?: SiteInfo;
 }
 
+const HERO_VIDEO_SRC = '/assets/aistudio/VID-20261201-WA0000_eb94ea44.mp4';
+
 export const Hero: React.FC<HeroProps> = ({
   customLogoUrl,
   customLogoScale = 100,
@@ -32,13 +34,13 @@ export const Hero: React.FC<HeroProps> = ({
     <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-6 sm:pt-8 lg:pt-10 pb-14 sm:pb-16 md:pb-4 overflow-x-clip transition-colors duration-200">
       <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
 
-        {/* Grade principal abaixo do cabeçalho e menu: Logo e texto à esquerda | Foto e Cornicione à direita */}
+        {/* Grade principal abaixo do cabeçalho e menu: Logo, vídeo e texto à esquerda | Foto e Cornicione à direita */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Logo abaixo do cabeçalho/menu + Texto centralizados */}
+          {/* Coluna Esquerda: Logo abaixo do cabeçalho/menu + Vídeo abaixo do logotipo + Texto centralizados */}
           <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-10 sm:pt-12 md:pt-2 pb-6 sm:pb-6 md:pb-0">
             {/* Logo Principal abaixo do cabeçalho e do menu (escalável separadamente para computador e celular via ADM) */}
-            <div className="w-full flex justify-center mb-8 sm:mb-10 lg:mb-12 group">
+            <div className="w-full flex justify-center mb-5 sm:mb-6 lg:mb-7 group">
               <div
                 style={{
                   '--logo-scale-desktop': String(desktopScaleFactor),
@@ -52,6 +54,22 @@ export const Hero: React.FC<HeroProps> = ({
                   className="w-full h-auto object-contain filter drop-shadow-xs"
                   loading="eager"
                   referrerPolicy="no-referrer"
+                />
+              </div>
+            </div>
+
+            {/* Vídeo posicionado logo embaixo do logotipo */}
+            <div className="w-full flex justify-center mb-6 sm:mb-8">
+              <div className="relative w-full max-w-[290px] sm:max-w-[330px] md:max-w-[380px] lg:max-w-[420px] aspect-[6/5] rounded-3xl overflow-hidden bg-[#12100E] border border-[#E0D5C3]/60 dark:border-white/10 shadow-xl">
+                <video
+                  src={HERO_VIDEO_SRC}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="auto"
+                  aria-label="Vídeo de apresentação das pizzas artesanais Deolinda"
+                  className="w-full h-full object-cover object-center block"
                 />
               </div>
             </div>

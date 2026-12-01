@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
-import { TopVideoBanner } from './components/TopVideoBanner';
 import { Hero } from './components/Hero';
 import { MenuSection } from './components/MenuSection';
 import { StorySection } from './components/StorySection';
@@ -1008,9 +1007,6 @@ export default function App() {
         />
       )}
       
-      {/* Faixa de Vídeo Superior (Acima do Cabeçalho/Menu apenas na Página Inicial) */}
-      {activeSection === 'hero' && <TopVideoBanner />}
-
       {/* Navigation */}
       <Navbar
         onOpenAuth={handleOpenAuth}
