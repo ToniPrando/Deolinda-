@@ -32,48 +32,47 @@ export const Hero: React.FC<HeroProps> = ({
 
   return (
     <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-6 sm:pt-8 lg:pt-10 pb-14 sm:pb-16 md:pb-4 overflow-x-clip transition-colors duration-200">
+      {/* 1. Logo Principal centralizado abaixo do cabeçalho e do menu (escalável separadamente para computador e celular via ADM) */}
+      <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-10 sm:pt-12 md:pt-2 pb-5 sm:pb-6 lg:pb-7 flex justify-center group">
+        <div
+          style={{
+            '--logo-scale-desktop': String(desktopScaleFactor),
+            '--logo-scale-mobile': String(mobileScaleFactor)
+          } as React.CSSProperties}
+          className="relative w-[calc(134px*var(--logo-scale-mobile,1))] max-w-[88vw] sm:w-[calc(141px*var(--logo-scale-mobile,1))] md:w-[calc(120px*var(--logo-scale-desktop,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale-desktop,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
+        >
+          <img
+            src={customLogoUrl || "/deolinda_logo.png"}
+            alt="Logo Deolinda Pizzaria"
+            className="w-full h-auto object-contain filter drop-shadow-xs"
+            loading="eager"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+      </div>
+
+      {/* 2. Faixa de Vídeo em toda a extensão da tela (celular e computador), logo abaixo do logotipo */}
+      <div className="relative z-10 w-full overflow-hidden bg-[#12100E] border-y border-[#E0D5C3]/60 dark:border-white/10 shadow-md mb-8 sm:mb-10 lg:mb-12">
+        <div className="relative w-full aspect-[6/5] sm:aspect-[4/3] md:aspect-auto md:h-[280px] lg:h-[320px] xl:h-[360px] overflow-hidden">
+          <video
+            src={HERO_VIDEO_SRC}
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            aria-label="Vídeo de apresentação das pizzas artesanais Deolinda"
+            className="w-full h-full object-cover object-center block"
+          />
+        </div>
+      </div>
+
+      {/* 3. Grade principal abaixo da faixa de vídeo: Texto à esquerda | Foto e Cornicione à direita */}
       <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start md:items-center">
 
-        {/* Grade principal abaixo do cabeçalho e menu: Logo, vídeo e texto à esquerda | Foto e Cornicione à direita */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
-
-          {/* Coluna Esquerda: Logo abaixo do cabeçalho/menu + Vídeo abaixo do logotipo + Texto centralizados */}
-          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-10 sm:pt-12 md:pt-2 pb-6 sm:pb-6 md:pb-0">
-            {/* Logo Principal abaixo do cabeçalho e do menu (escalável separadamente para computador e celular via ADM) */}
-            <div className="w-full flex justify-center mb-5 sm:mb-6 lg:mb-7 group">
-              <div
-                style={{
-                  '--logo-scale-desktop': String(desktopScaleFactor),
-                  '--logo-scale-mobile': String(mobileScaleFactor)
-                } as React.CSSProperties}
-                className="relative w-[calc(134px*var(--logo-scale-mobile,1))] max-w-[88vw] sm:w-[calc(141px*var(--logo-scale-mobile,1))] md:w-[calc(120px*var(--logo-scale-desktop,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale-desktop,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
-              >
-                <img
-                  src={customLogoUrl || "/deolinda_logo.png"}
-                  alt="Logo Deolinda Pizzaria"
-                  className="w-full h-auto object-contain filter drop-shadow-xs"
-                  loading="eager"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-            </div>
-
-            {/* Vídeo posicionado logo embaixo do logotipo (largura total de ponta a ponta no celular) */}
-            <div className="w-[calc(100%+1.5rem)] -mx-3 sm:w-[calc(100%+2.5rem)] sm:-mx-5 md:w-full md:mx-0 flex justify-center mb-6 sm:mb-8">
-              <div className="relative w-full md:max-w-[380px] lg:max-w-[420px] aspect-[6/5] rounded-none md:rounded-3xl overflow-hidden bg-[#12100E] border-y border-x-0 md:border border-[#E0D5C3]/60 dark:border-white/10 shadow-md md:shadow-xl">
-                <video
-                  src={HERO_VIDEO_SRC}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="auto"
-                  aria-label="Vídeo de apresentação das pizzas artesanais Deolinda"
-                  className="w-full h-full object-cover object-center block"
-                />
-              </div>
-            </div>
-
+          {/* Coluna Esquerda: Texto centralizado */}
+          <div className="md:col-span-6 flex flex-col items-center justify-center text-center py-4 sm:py-6 md:py-8">
             {/* Subtitle */}
             <div className="max-w-xl text-lg sm:text-xl lg:text-2xl text-[#4A423B] dark:text-[#D6CEC5] font-light leading-relaxed whitespace-pre-line text-center">
               {(!siteInfo?.heroSubtitle ||
