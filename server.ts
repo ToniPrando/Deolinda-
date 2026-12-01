@@ -1301,12 +1301,25 @@ function getServerCategorySortOrder(category: any): number {
   }
 }
 
+function isExcludedServerMenuItem(it: any): boolean {
+  if (!it || typeof it !== "object") return false;
+  if (String(it.id || "").trim() === "item-1793658088769") return true;
+  const norm = String(it.name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  return norm === "apulia piccolo" || norm === "apulia picolo";
+}
+
 app.get("/api/settings/menu", (_req, res) => {
   try {
     return sendCachedJson(res, "menu", () => {
       const rawItems = db.menuItems;
       const normalizedItems = Array.isArray(rawItems)
         ? rawItems
+            .filter((it: any) => !isExcludedServerMenuItem(it))
             .map((it: any) => ({
               ...it,
               category: normalizeServerItemCategory(it?.category)
@@ -1378,7 +1391,9 @@ app.post("/api/settings/menu", requireAdmin, async (req, res) => {
   try {
     const { items } = req.body || {};
     if (Array.isArray(items) && items.length <= 500) {
-      const processedItems = items.map(processMenuItemImage);
+      const processedItems = items
+        .filter((it: any) => !isExcludedServerMenuItem(it))
+        .map(processMenuItemImage);
       db.menuItems = processedItems;
       invalidateSettingsCache("menu");
       await saveDatabaseAndFlush();

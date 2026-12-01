@@ -894,7 +894,7 @@ function sortAndGuardMenuItems(rawItems: MenuItem[], includeRecentCreated = true
   for (const it of rawItems) {
     if (!it || !it.id) continue;
     const itemId = String(it.id);
-    if (EXCLUDED_CLASSIC_ITEM_IDS.has(itemId) || isMenuItemRecentlyDeleted(itemId)) {
+    if (isExcludedMenuItem(itemId, it.name) || isMenuItemRecentlyDeleted(itemId)) {
       continue;
     }
     if (seenIds.has(itemId)) continue;
@@ -1358,8 +1358,23 @@ export const EXCLUDED_CLASSIC_ITEM_IDS = new Set([
   'bev-prosecco',
   'bev-peroni',
   'bev-limoncello',
-  'bev-sanpellegrino'
+  'bev-sanpellegrino',
+  'item-1793658088769'
 ]);
+
+function isExcludedMenuItem(id?: unknown, name?: unknown): boolean {
+  const cleanId = String(id || '').trim();
+  if (cleanId && EXCLUDED_CLASSIC_ITEM_IDS.has(cleanId)) {
+    return true;
+  }
+  const normalizedName = String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  return normalizedName === 'apulia piccolo' || normalizedName === 'apulia picolo';
+}
 
 /**
  * Subscribes to real-time menu items updates from Cloud Firestore.
@@ -1437,12 +1452,13 @@ export function subscribeToMenuItems(
           const it = docSnap.data();
           const itemId = String(docSnap.id || it?.id || `item-${Date.now()}`);
           firestoreDocIds.add(itemId);
-          if (
-            it &&
-            it.name &&
-            !EXCLUDED_CLASSIC_ITEM_IDS.has(docSnap.id) &&
-            !EXCLUDED_CLASSIC_ITEM_IDS.has(it.id)
-          ) {
+          if (isExcludedMenuItem(docSnap.id, it?.name) || isExcludedMenuItem(it?.id, it?.name)) {
+            if (!isFromCache) {
+              void deleteDoc(doc(db, 'menu_items', docSnap.id)).catch(() => {});
+            }
+            return;
+          }
+          if (it && it.name) {
             rawLoadedItems.push({
               id: itemId,
               name: String(it.name || ''),

@@ -80,7 +80,8 @@ import {
   ContactMessageRecord,
   subscribeToContactMessages,
   markContactMessageAsRead,
-  deleteContactMessageFromFirestore
+  deleteContactMessageFromFirestore,
+  filterMenuItemsWithMutationGuards
 } from '../services/firebaseService';
 import { TricolorBands } from './TricolorBands';
 import {
@@ -233,12 +234,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // MENU ITEMS STATE & CONTROLS
   // ==========================================
   const [currentMenuItems, setCurrentMenuItems] = useState<MenuItem[]>(() => {
-    if (menuItems && menuItems.length > 0) return normalizeMenuItems(menuItems);
+    if (menuItems && menuItems.length > 0) return filterMenuItemsWithMutationGuards(normalizeMenuItems(menuItems));
     try {
       const saved = localStorage.getItem('deolinda_custom_menu_items');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return normalizeMenuItems(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) return filterMenuItemsWithMutationGuards(normalizeMenuItems(parsed));
       }
     } catch {}
     return MENU_ITEMS;

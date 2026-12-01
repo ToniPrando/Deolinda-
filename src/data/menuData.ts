@@ -360,28 +360,6 @@ export const MENU_ITEMS: MenuItem[] = [
     "updatedAt": "2026-11-03T16:47:34.302Z"
   },
   {
-    "tags": [],
-    "ingredients": [
-      "Ingredientes frescos da casa"
-    ],
-    "isAvailable": true,
-    "isPopular": false,
-    "category": "pizzas_napoletanas",
-    "price": 55,
-    "pointsEarned": 55,
-    "pointsToRedeem": 330,
-    "image": "/menu_images/item-1793658088769.jpg",
-    "name": "APÚLIA PICCOLO",
-    "_serverTimestamp": {
-      "type": "firestore/timestamp/1.0",
-      "seconds": 1793723501,
-      "nanoseconds": 990000000
-    },
-    "description": "Mozarrella Fior de latte do laticínio Fior D'italia, \nTomate pelati San Marzano.",
-    "id": "item-1793658088769",
-    "updatedAt": "2026-11-03T16:31:37.657Z"
-  },
-  {
     "isPopular": false,
     "id": "item-1793658008343",
     "description": "Mozzarella Fior de latte, Tomate pelati San \nMarzano, Iinguiça calabresa com leve toque de \nerva-doce.",

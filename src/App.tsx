@@ -78,7 +78,13 @@ export default function App() {
       const saved = localStorage.getItem('deolinda_custom_menu_items');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return normalizeMenuItems(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const cleaned = filterMenuItemsWithMutationGuards(normalizeMenuItems(parsed));
+          if (cleaned.length !== parsed.length) {
+            safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(cleaned));
+          }
+          return cleaned;
+        }
       }
     } catch {}
     return MENU_ITEMS;
