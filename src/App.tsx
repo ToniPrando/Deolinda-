@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
+import { TopVideoBanner } from './components/TopVideoBanner';
 import { Hero } from './components/Hero';
 import { MenuSection } from './components/MenuSection';
 import { StorySection } from './components/StorySection';
@@ -1007,6 +1008,13 @@ export default function App() {
         />
       )}
       
+      {/* Faixa de Vídeo Superior com Logo Sobreposto (Acima do Menu) */}
+      <TopVideoBanner
+        customLogoUrl={customLogoUrl}
+        customLogoScale={customLogoScale}
+        customMobileLogoScale={customMobileLogoScale}
+      />
+
       {/* Navigation */}
       <Navbar
         onOpenAuth={handleOpenAuth}
