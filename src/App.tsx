@@ -1008,12 +1008,8 @@ export default function App() {
         />
       )}
       
-      {/* Faixa de Vídeo Superior com Logo Sobreposto (Acima do Menu) */}
-      <TopVideoBanner
-        customLogoUrl={customLogoUrl}
-        customLogoScale={customLogoScale}
-        customMobileLogoScale={customMobileLogoScale}
-      />
+      {/* Faixa de Vídeo Superior (Acima do Cabeçalho/Menu) */}
+      <TopVideoBanner />
 
       {/* Navigation */}
       <Navbar

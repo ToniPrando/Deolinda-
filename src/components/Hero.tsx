@@ -15,17 +15,47 @@ interface HeroProps {
 }
 
 export const Hero: React.FC<HeroProps> = ({
+  customLogoUrl,
+  customLogoScale = 100,
+  customMobileLogoScale,
   siteInfo
 }) => {
+  const desktopScale = Math.max(50, Math.min(500, Number(customLogoScale) || 100));
+  const mobileScale = Math.max(
+    50,
+    Math.min(500, Number(customMobileLogoScale !== undefined ? customMobileLogoScale : customLogoScale) || 100)
+  );
+  const desktopScaleFactor = desktopScale / 100;
+  const mobileScaleFactor = mobileScale / 100;
+
   return (
-    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-6 sm:pt-8 lg:pt-12 pb-14 sm:pb-16 md:pb-4 overflow-x-clip transition-colors duration-200">
+    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-6 sm:pt-8 lg:pt-10 pb-14 sm:pb-16 md:pb-4 overflow-x-clip transition-colors duration-200">
       <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
 
-        {/* Grade principal abaixo do menu: Texto à esquerda | Foto e Cornicione à direita */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start md:items-center">
+        {/* Grade principal abaixo do cabeçalho e menu: Logo e texto à esquerda | Foto e Cornicione à direita */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Texto centralizado */}
-          <div className="md:col-span-6 flex flex-col items-center justify-center text-center py-4 sm:py-6 md:py-10">
+          {/* Coluna Esquerda: Logo abaixo do cabeçalho/menu + Texto centralizados */}
+          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-10 sm:pt-12 md:pt-2 pb-6 sm:pb-6 md:pb-0">
+            {/* Logo Principal abaixo do cabeçalho e do menu (escalável separadamente para computador e celular via ADM) */}
+            <div className="w-full flex justify-center mb-36 sm:mb-40 group">
+              <div
+                style={{
+                  '--logo-scale-desktop': String(desktopScaleFactor),
+                  '--logo-scale-mobile': String(mobileScaleFactor)
+                } as React.CSSProperties}
+                className="relative w-[calc(134px*var(--logo-scale-mobile,1))] max-w-[88vw] sm:w-[calc(141px*var(--logo-scale-mobile,1))] md:w-[calc(120px*var(--logo-scale-desktop,1))] md:max-w-full lg:w-[calc(136px*var(--logo-scale-desktop,1))] flex items-center justify-center transform group-hover:scale-105 transition-all duration-300 shrink-0"
+              >
+                <img
+                  src={customLogoUrl || "/deolinda_logo.png"}
+                  alt="Logo Deolinda Pizzaria"
+                  className="w-full h-auto object-contain filter drop-shadow-xs"
+                  loading="eager"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            </div>
+
             {/* Subtitle */}
             <div className="max-w-xl text-lg sm:text-xl lg:text-2xl text-[#4A423B] dark:text-[#D6CEC5] font-light leading-relaxed whitespace-pre-line text-center">
               {(!siteInfo?.heroSubtitle ||
