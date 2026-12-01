@@ -58,9 +58,9 @@ export const Hero: React.FC<HeroProps> = ({
               </div>
             </div>
 
-            {/* Vídeo posicionado logo embaixo do logotipo */}
-            <div className="w-full flex justify-center mb-6 sm:mb-8">
-              <div className="relative w-full max-w-[290px] sm:max-w-[330px] md:max-w-[380px] lg:max-w-[420px] aspect-[6/5] rounded-3xl overflow-hidden bg-[#12100E] border border-[#E0D5C3]/60 dark:border-white/10 shadow-xl">
+            {/* Vídeo posicionado logo embaixo do logotipo (largura total de ponta a ponta no celular) */}
+            <div className="w-[calc(100%+1.5rem)] -mx-3 sm:w-[calc(100%+2.5rem)] sm:-mx-5 md:w-full md:mx-0 flex justify-center mb-6 sm:mb-8">
+              <div className="relative w-full md:max-w-[380px] lg:max-w-[420px] aspect-[6/5] rounded-none md:rounded-3xl overflow-hidden bg-[#12100E] border-y border-x-0 md:border border-[#E0D5C3]/60 dark:border-white/10 shadow-md md:shadow-xl">
                 <video
                   src={HERO_VIDEO_SRC}
                   autoPlay
