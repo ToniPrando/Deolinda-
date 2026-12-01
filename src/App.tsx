@@ -1008,8 +1008,8 @@ export default function App() {
         />
       )}
       
-      {/* Faixa de Vídeo Superior (Acima do Cabeçalho/Menu) */}
-      <TopVideoBanner />
+      {/* Faixa de Vídeo Superior (Acima do Cabeçalho/Menu apenas na Página Inicial) */}
+      {activeSection === 'hero' && <TopVideoBanner />}
 
       {/* Navigation */}
       <Navbar
