@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useRef } from 'react';
+import { Volume2, VolumeX, Play, Pause } from 'lucide-react';
 import { SiteInfo } from '../types';
 
 interface HeroProps {
@@ -14,6 +15,8 @@ interface HeroProps {
   siteInfo?: SiteInfo;
 }
 
+const HERO_VIDEO_SRC = '/assets/aistudio/VID-20261201-WA0000_eb94ea44.mp4';
+
 export const Hero: React.FC<HeroProps> = ({
   customLogoUrl,
   customLogoScale = 100,
@@ -28,16 +31,95 @@ export const Hero: React.FC<HeroProps> = ({
   const desktopScaleFactor = desktopScale / 100;
   const mobileScaleFactor = mobileScale / 100;
 
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const toggleMute = () => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    const nextMuted = !isMuted;
+    videoEl.muted = nextMuted;
+    setIsMuted(nextMuted);
+    if (videoEl.paused) {
+      videoEl.play().then(() => setIsPaused(false)).catch(() => {});
+    }
+  };
+
+  const togglePlayPause = () => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    if (videoEl.paused) {
+      videoEl.play().then(() => setIsPaused(false)).catch(() => {});
+    } else {
+      videoEl.pause();
+      setIsPaused(true);
+    }
+  };
+
   return (
-    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-1 sm:pt-1.5 pb-14 sm:pb-16 md:pb-0 overflow-x-clip transition-colors duration-200">
+    <section className="relative bg-transparent text-[#181513] dark:text-[#FAF7F2] pt-2 sm:pt-3 pb-14 sm:pb-16 md:pb-0 overflow-x-clip transition-colors duration-200">
       <div className="relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
 
-        {/* Coluna Esquerda: Logo junto e centralizado com o texto próximo ao cabeçalho | Coluna Direita: Foto próxima ao cabeçalho */}
+        {/* Vídeo em destaque na parte superior do site, logo abaixo do cabeçalho */}
+        <div className="w-full mb-8 sm:mb-10 lg:mb-12">
+          <div className="relative w-full rounded-3xl overflow-hidden bg-[#12100E] border border-[#E0D5C3]/60 dark:border-white/10 shadow-xl flex items-center justify-center">
+            {/* Brilho quente sutil nas laterais em telas largas */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(194,77,44,0.16)_0%,rgba(18,16,14,0.95)_70%)]"
+            />
+
+            <div className="relative z-10 w-full md:w-auto flex justify-center">
+              <video
+                ref={videoRef}
+                src={HERO_VIDEO_SRC}
+                autoPlay
+                loop
+                muted={isMuted}
+                playsInline
+                preload="auto"
+                aria-label="Vídeo de apresentação das pizzas artesanais Deolinda"
+                className="w-full max-h-[70vh] sm:max-h-[72vh] md:w-auto md:h-[460px] lg:h-[540px] aspect-[9/16] object-cover block"
+              />
+            </div>
+
+            {/* Vinheta sutil inferior para contraste dos controles */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-20 z-20 bg-gradient-to-t from-black/55 to-transparent"
+            />
+
+            {/* Controles discretos de reprodução e áudio */}
+            <div className="absolute bottom-3.5 right-3.5 z-30 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={togglePlayPause}
+                aria-label={isPaused ? 'Reproduzir vídeo' : 'Pausar vídeo'}
+                title={isPaused ? 'Reproduzir' : 'Pausar'}
+                className="w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/20 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+              >
+                {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={isMuted ? 'Ativar som do vídeo' : 'Desativar som do vídeo'}
+                title={isMuted ? 'Ativar som' : 'Desativar som'}
+                className="w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/20 backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+              >
+                {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Grade principal abaixo do vídeo: Logo e texto à esquerda | Foto e Cornicione à direita */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Logo + Texto centralizados juntos (no celular com ~4 parágrafos de distância do cabeçalho) */}
-          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-28 pb-6 sm:pt-32 sm:pb-6 md:pt-0.5 md:pb-0">
-            {/* Logo Principal junto e centralizado com o texto (-20% no celular, -50% no desktop, escalável separadamente via ADM) */}
+          {/* Coluna Esquerda: Logo abaixo do vídeo + Texto centralizados */}
+          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-2 pb-6 sm:pt-4 sm:pb-6 md:pt-0.5 md:pb-0">
+            {/* Logo Principal abaixo do vídeo (escalável separadamente para computador e celular via ADM) */}
             <div className="w-full flex justify-center mb-36 sm:mb-40 group">
               <div
                 style={{
