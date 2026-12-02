@@ -58,7 +58,7 @@ export const Hero: React.FC<HeroProps> = ({
       </div>
 
       {/* 2. Faixa de Vídeo em toda a extensão da tela (celular e computador), logo abaixo do logotipo */}
-      <div className="order-2 relative z-10 w-full overflow-hidden bg-[#12100E] border-y border-[#E0D5C3]/60 dark:border-white/10 shadow-md mb-8 sm:mb-10 lg:mb-12">
+      <div className="order-2 relative z-10 w-full overflow-hidden bg-[#12100E] border-y border-[#E0D5C3]/60 dark:border-white/10 shadow-md mb-3 sm:mb-4 lg:mb-5">
         <div className="relative w-full aspect-[6/5] sm:aspect-[4/3] md:aspect-auto md:h-[280px] lg:h-[320px] xl:h-[360px] overflow-hidden">
           <video
             src={HERO_VIDEO_SRC}
@@ -75,10 +75,10 @@ export const Hero: React.FC<HeroProps> = ({
 
       {/* 3. Grade principal abaixo da faixa de vídeo: Texto à esquerda | Foto e Cornicione à direita */}
       <div className="order-3 relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10 items-start md:items-center">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-10 items-start">
 
-          {/* Coluna Esquerda: Texto centralizado */}
-          <div className="md:col-span-6 flex flex-col items-center justify-center text-center py-4 sm:py-6 md:py-8">
+          {/* Coluna Esquerda: Texto centralizado próximo ao vídeo */}
+          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-1 pb-2 sm:pt-2 sm:pb-3 md:pt-3 md:pb-4">
             {/* Subtitle */}
             <div className="max-w-xl text-lg sm:text-xl lg:text-2xl text-[#4A423B] dark:text-[#D6CEC5] font-light leading-relaxed whitespace-pre-line text-center">
               {(!siteInfo?.heroSubtitle ||
@@ -88,7 +88,7 @@ export const Hero: React.FC<HeroProps> = ({
                 siteInfo.heroSubtitle.includes('farinha italiana Tipo 00')) ? (
                 <>
                   <p>
-                    Fermentação natural lenta de <strong className="text-[#C24D2C] dark:text-[#E5A93C] font-semibold">72 horas</strong> e o fogo intenso da pedra vulcânica a <strong className="text-[#C24D2C] dark:text-[#E5A93C] font-semibold">430 °C</strong>.
+                    Fermentação natural lenta de <strong className="text-red-600 dark:text-red-500 font-bold">72 horas</strong> e o fogo intenso da pedra vulcânica a <strong className="text-red-600 dark:text-red-500 font-bold">430 °C</strong>.
                   </p>
                   <p className="mt-3 text-base sm:text-lg text-[#5A5046] dark:text-[#B8AEA3] font-normal">
                     Porque aqui não fazemos apenas pizza. Criamos experiências com o verdadeiro sabor da Itália. ❤️
@@ -97,7 +97,15 @@ export const Hero: React.FC<HeroProps> = ({
               ) : (
                 siteInfo.heroSubtitle.split('\n\n').map((paragraph, idx) => (
                   <p key={idx} className={idx > 0 ? "mt-3 text-base sm:text-lg text-[#5A5046] dark:text-[#B8AEA3] font-normal" : ""}>
-                    {paragraph}
+                    {paragraph.split(/(72\s*horas|430\s*(?:°\s*C|º\s*C?|°))/gi).map((part, pIdx) =>
+                      /^(?:72\s*horas|430\s*(?:°\s*C|º\s*C?|°))$/i.test(part) ? (
+                        <strong key={pIdx} className="text-red-600 dark:text-red-500 font-bold">
+                          {part}
+                        </strong>
+                      ) : (
+                        <React.Fragment key={pIdx}>{part}</React.Fragment>
+                      )
+                    )}
                   </p>
                 ))
               )}
