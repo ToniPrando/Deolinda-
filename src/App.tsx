@@ -41,7 +41,8 @@ import {
   DEFAULT_LOGO_SCALE,
   normalizeLogoScale,
   safeSetLocalStorage,
-  filterMenuItemsWithMutationGuards
+  filterMenuItemsWithMutationGuards,
+  mergeMenuListsSafe
 } from './services/firebaseService';
 import { navigateToSection, getRouteByPath, getRouteById } from './utils/navigationRouter';
 import { safeFetchJson } from './utils/safeFetch';
@@ -431,16 +432,17 @@ export default function App() {
     let firestoreCategoriesLoaded = false;
     const menuFetchStartEpoch = menuMutationEpochRef.current;
 
-    // 2. Fetch menu items from backend API (only if live non-cache Firestore has not delivered and no local mutation occurred)
+    // 2. Fetch menu items from backend API (merge safely with local cache so stale internal_db.json never erases cloud-cached items)
     safeFetchJson<{ items?: MenuItem[] | null }>('/api/settings/menu', { cache: 'no-store' }).then(data => {
       if (firestoreLiveMenuLoaded || menuMutationEpochRef.current !== menuFetchStartEpoch) return;
       if (data && Array.isArray(data.items)) {
-        const normalizedItems = filterMenuItemsWithMutationGuards(normalizeMenuItems(data.items));
+        const normalizedServer = normalizeMenuItems(data.items);
         setMenuItems(prev => {
           if (firestoreLiveMenuLoaded || menuMutationEpochRef.current !== menuFetchStartEpoch) return prev;
-          return normalizedItems;
+          const merged = mergeMenuListsSafe(normalizedServer, prev);
+          safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(merged));
+          return merged;
         });
-        safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(normalizedItems));
       }
     });
 
@@ -450,7 +452,12 @@ export default function App() {
         if (!meta?.fromCache && !meta?.fromServerFallback) {
           firestoreLiveMenuLoaded = true;
         }
-        setMenuItems(normalizeMenuItems(items));
+        const normalized = normalizeMenuItems(items);
+        if (meta?.fromServerFallback) {
+          setMenuItems(prev => mergeMenuListsSafe(normalized, prev));
+        } else {
+          setMenuItems(normalized);
+        }
       }
     });
 

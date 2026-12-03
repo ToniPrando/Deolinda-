@@ -88,7 +88,7 @@ export const Hero: React.FC<HeroProps> = ({
                 siteInfo.heroSubtitle.includes('farinha italiana Tipo 00')) ? (
                 <>
                   <p>
-                    Fermentação natural lenta de <strong className="text-red-600 dark:text-red-500 font-bold">72 horas</strong> e o fogo intenso da pedra vulcânica a <strong className="text-red-600 dark:text-red-500 font-bold">430 °C</strong>.
+                    Fermentação natural lenta de 72 horas e o fogo intenso da pedra vulcânica a 430 °C.
                   </p>
                   <p className="mt-3 text-base sm:text-lg text-[#5A5046] dark:text-[#B8AEA3] font-normal">
                     Porque aqui não fazemos apenas pizza. Criamos experiências com o verdadeiro sabor da Itália. ❤️
@@ -97,15 +97,7 @@ export const Hero: React.FC<HeroProps> = ({
               ) : (
                 siteInfo.heroSubtitle.split('\n\n').map((paragraph, idx) => (
                   <p key={idx} className={idx > 0 ? "mt-3 text-base sm:text-lg text-[#5A5046] dark:text-[#B8AEA3] font-normal" : ""}>
-                    {paragraph.split(/(72\s*horas|430\s*(?:°\s*C|º\s*C?|°))/gi).map((part, pIdx) =>
-                      /^(?:72\s*horas|430\s*(?:°\s*C|º\s*C?|°))$/i.test(part) ? (
-                        <strong key={pIdx} className="text-red-600 dark:text-red-500 font-bold">
-                          {part}
-                        </strong>
-                      ) : (
-                        <React.Fragment key={pIdx}>{part}</React.Fragment>
-                      )
-                    )}
+                    {paragraph}
                   </p>
                 ))
               )}

@@ -1,6 +1,9 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { 
-  getFirestore, 
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   collection, 
   doc, 
   setDoc, 
@@ -23,8 +26,83 @@ import { compressImageForFirestore, compressBrandImageForFirestore } from '../ut
 // Initialize Firebase App instance
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-// Initialize Firestore with specific databaseId if configured
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
+// Initialize Firestore with persistent IndexedDB cache (prevents redundant daily reads on reload)
+function initFirestoreWithCache() {
+  const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager()
+        })
+      },
+      databaseId
+    );
+  } catch {
+    return getFirestore(app, databaseId);
+  }
+}
+
+export const db = initFirestoreWithCache();
+
+export const FIRESTORE_QUOTA_UPGRADE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${encodeURIComponent(firebaseConfig.firestoreDatabaseId || '(default)')}/data?openUpgradeDialog=true`;
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function buildFirestoreErrorInfo(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): FirestoreErrorInfo {
+  return {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: null,
+      email: null,
+      emailVerified: null,
+      isAnonymous: null,
+      tenantId: null,
+      providerInfo: []
+    },
+    operationType,
+    path
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo = buildFirestoreErrorInfo(error, operationType, path);
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
 
 /**
  * Validates Firestore database connectivity at startup.
@@ -35,16 +113,22 @@ export async function testFirestoreConnection(): Promise<boolean> {
     console.log('[Firestore] Connected to Cloud Firestore successfully.');
     return true;
   } catch (error) {
+    if (isQuotaExceededFirestoreError(error)) {
+      recordCloudSyncStatus({
+        firestoreSaved: lastCloudSyncStatus.firestoreSaved,
+        serverSaved: lastCloudSyncStatus.serverSaved,
+        quotaExceeded: true,
+        errorMessage: error instanceof Error ? error.message : String(error)
+      });
+    }
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.warn('[Firestore] Client is offline or database configuration needs attention:', error.message);
-    } else {
-      console.log('[Firestore] Connectivity probe verified (database reachable).');
+      return false;
     }
-    return true;
+    console.warn('[Firestore] Connectivity probe notice:', error instanceof Error ? error.message : String(error));
+    return false;
   }
 }
-
-// Do not eagerly trigger a server read on every public page load; onSnapshot listeners manage connectivity.
 
 function compactMenuItemsForLocalStorage(rawJson: string): string | null {
   try {
@@ -128,10 +212,13 @@ function formatPersistenceError(actionLabel: string, firestoreError: any): Error
   if (msg.toLowerCase().includes('1048487') || msg.toLowerCase().includes('maximum allowed size')) {
     return new Error(`A foto enviada é muito grande para o banco de dados ao ${actionLabel}. Escolha uma imagem menor.`);
   }
+  if (isQuotaExceededFirestoreError(firestoreError)) {
+    return new Error(`A cota diária gratuita de leitura/gravação do Cloud Firestore foi atingida hoje ao ${actionLabel}. Os itens só permanecerão após novo deploy quando o Firestore aceitar gravações novamente.`);
+  }
   if (code === 'permission-denied' || code === 'unauthenticated') {
     return new Error(`Sem permissão no banco de dados na nuvem ao ${actionLabel}.`);
   }
-  return new Error(`Não foi possível salvar no banco de dados ao ${actionLabel}. Verifique sua conexão e tente novamente.`);
+  return new Error(`Não foi possível salvar no banco de dados na nuvem ao ${actionLabel}. Verifique sua conexão e tente novamente.`);
 }
 
 export interface CloudSyncStatus {
@@ -147,8 +234,18 @@ let lastCloudSyncStatus: CloudSyncStatus = {
   quotaExceeded: false
 };
 
+const cloudSyncListeners = new Set<(status: CloudSyncStatus) => void>();
+
 export function getLastCloudSyncStatus(): CloudSyncStatus {
   return { ...lastCloudSyncStatus };
+}
+
+export function subscribeToCloudSyncStatus(listener: (status: CloudSyncStatus) => void): () => void {
+  cloudSyncListeners.add(listener);
+  listener(getLastCloudSyncStatus());
+  return () => {
+    cloudSyncListeners.delete(listener);
+  };
 }
 
 function recordCloudSyncStatus(status: CloudSyncStatus): void {
@@ -156,6 +253,12 @@ function recordCloudSyncStatus(status: CloudSyncStatus): void {
     ...status,
     quotaExceeded: Boolean(status.quotaExceeded)
   };
+  const snapshot = getLastCloudSyncStatus();
+  cloudSyncListeners.forEach((listener) => {
+    try {
+      listener(snapshot);
+    } catch {}
+  });
 }
 
 async function setDocWithTimeout(docRef: any, data: any, options?: { merge?: boolean }, timeoutMs = 15000): Promise<void> {
@@ -740,12 +843,27 @@ export function subscribeToReservations(
  * Sanitizes a MenuItem object so it is 100% compliant with Cloud Firestore restrictions.
  * Cloud Firestore rejects any write that contains `undefined` values.
  */
+export function sanitizeFirestoreDocId(rawId: unknown, prefix = 'item'): string {
+  const cleaned = String(rawId || `${prefix}-${Date.now()}`)
+    .trim()
+    .replace(/[/\\]+/g, '-')
+    .slice(0, 120);
+  return cleaned || `${prefix}-${Date.now()}`;
+}
+
 export function sanitizeMenuItemForFirestore(item: MenuItem): Record<string, any> {
+  const parsedPrice = Number(item.price || 0);
+  const safePrice = Number.isFinite(parsedPrice)
+    ? Math.max(0, Math.min(10000, Math.round(parsedPrice * 100) / 100))
+    : 0;
+  const normalizedCategory = normalizeMenuItemCategory(item.category) || 'pizzas_napoletanas';
+  const cleanName = String(item.name || '').trim().slice(0, 120) || 'Item do Cardápio';
+
   const cleanItem: Record<string, any> = {
-    id: String(item.id || `item-${Date.now()}`),
-    name: String(item.name || '').trim(),
-    category: normalizeMenuItemCategory(item.category),
-    price: Number(item.price || 0),
+    id: sanitizeFirestoreDocId(item.id, 'item'),
+    name: cleanName,
+    category: String(normalizedCategory).trim() || 'pizzas_napoletanas',
+    price: safePrice,
     description: String(item.description || '').trim(),
     ingredients: Array.isArray(item.ingredients)
       ? item.ingredients.map(i => String(i).trim()).filter(Boolean)
@@ -757,10 +875,10 @@ export function sanitizeMenuItemForFirestore(item: MenuItem): Record<string, any
   };
 
   if (item.italianName && item.italianName.trim()) {
-    cleanItem.italianName = item.italianName.trim();
+    cleanItem.italianName = item.italianName.trim().slice(0, 120);
   }
   if (item.pairing && item.pairing.trim()) {
-    cleanItem.pairing = item.pairing.trim();
+    cleanItem.pairing = item.pairing.trim().slice(0, 160);
   }
   if (typeof item.pointsEarned === 'number' && !isNaN(item.pointsEarned)) {
     cleanItem.pointsEarned = item.pointsEarned;
@@ -769,7 +887,7 @@ export function sanitizeMenuItemForFirestore(item: MenuItem): Record<string, any
     cleanItem.pointsToRedeem = item.pointsToRedeem;
   }
   if (item.pointsBonusTag && item.pointsBonusTag.trim()) {
-    cleanItem.pointsBonusTag = item.pointsBonusTag.trim();
+    cleanItem.pointsBonusTag = item.pointsBonusTag.trim().slice(0, 60);
   }
 
   return cleanItem;
@@ -778,9 +896,9 @@ export function sanitizeMenuItemForFirestore(item: MenuItem): Record<string, any
 /**
  * Saves a single MenuItem directly to the menu_items collection in Cloud Firestore,
  * while seamlessly synchronizing with localStorage and Express backend storage.
- * Gracefully handles Firestore Free Tier quota limits without failing user actions.
  */
 const PENDING_MENU_CLOUD_SYNC_KEY = 'deolinda_pending_menu_cloud_sync';
+const PENDING_MENU_PAYLOADS_KEY = 'deolinda_pending_menu_payloads';
 const pendingDeletedMenuIds = new Set<string>();
 const recentlyDeletedMenuUntil = new Map<string, number>();
 const pendingSavedMenuItems = new Map<string, MenuItem>();
@@ -792,6 +910,29 @@ let hasLocalMenuMutation = false;
 interface PendingMenuCloudSyncState {
   deletedIds: Record<string, number>;
   savedIds: Record<string, number>;
+}
+
+function readPendingMenuPayloads(): Record<string, MenuItem> {
+  try {
+    const raw = localStorage.getItem(PENDING_MENU_PAYLOADS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch {}
+  return {};
+}
+
+function writePendingMenuPayloads(payloads: Record<string, MenuItem>): void {
+  try {
+    if (Object.keys(payloads).length === 0) {
+      localStorage.removeItem(PENDING_MENU_PAYLOADS_KEY);
+    } else {
+      safeSetLocalStorage(PENDING_MENU_PAYLOADS_KEY, JSON.stringify(payloads));
+    }
+  } catch {}
 }
 
 function readPendingMenuCloudSync(): PendingMenuCloudSyncState {
@@ -823,6 +964,12 @@ function markPendingMenuCloudDelete(itemId: string): void {
   state.deletedIds[itemId] = Date.now();
   delete state.savedIds[itemId];
   writePendingMenuCloudSync(state);
+
+  const payloads = readPendingMenuPayloads();
+  if (payloads[itemId]) {
+    delete payloads[itemId];
+    writePendingMenuPayloads(payloads);
+  }
 }
 
 function clearPendingMenuCloudDelete(itemId: string): void {
@@ -833,11 +980,17 @@ function clearPendingMenuCloudDelete(itemId: string): void {
   }
 }
 
-function markPendingMenuCloudSave(itemId: string): void {
+function markPendingMenuCloudSave(itemId: string, itemPayload?: MenuItem): void {
   const state = readPendingMenuCloudSync();
   state.savedIds[itemId] = Date.now();
   delete state.deletedIds[itemId];
   writePendingMenuCloudSync(state);
+
+  if (itemPayload) {
+    const payloads = readPendingMenuPayloads();
+    payloads[itemId] = itemPayload;
+    writePendingMenuPayloads(payloads);
+  }
 }
 
 function clearPendingMenuCloudSave(itemId: string): void {
@@ -846,6 +999,16 @@ function clearPendingMenuCloudSave(itemId: string): void {
     delete state.savedIds[itemId];
     writePendingMenuCloudSync(state);
   }
+  const payloads = readPendingMenuPayloads();
+  if (payloads[itemId]) {
+    delete payloads[itemId];
+    writePendingMenuPayloads(payloads);
+  }
+}
+
+export function getPendingMenuCloudSyncCount(): number {
+  const state = readPendingMenuCloudSync();
+  return Object.keys(state.savedIds).length + Object.keys(state.deletedIds).length;
 }
 
 function isMenuItemRecentlyDeleted(id: string): boolean {
@@ -871,6 +1034,8 @@ function getPendingOrRecentSavedMenuItem(id: string): MenuItem | undefined {
     if (Date.now() < recent.until) return recent.item;
     recentlySavedMenuUntil.delete(id);
   }
+  const payloads = readPendingMenuPayloads();
+  if (payloads[id]) return payloads[id];
   return undefined;
 }
 
@@ -920,6 +1085,13 @@ function sortAndGuardMenuItems(rawItems: MenuItem[], includeRecentCreated = true
         result.push(entry.item);
       }
     });
+    const pendingPayloads = readPendingMenuPayloads();
+    Object.entries(pendingPayloads).forEach(([pendingId, pendingItem]) => {
+      if (pendingItem && !seenIds.has(pendingId) && !isMenuItemRecentlyDeleted(pendingId) && !isExcludedMenuItem(pendingId, pendingItem.name)) {
+        seenIds.add(pendingId);
+        result.push(pendingItem);
+      }
+    });
   }
 
   result.sort((a, b) => {
@@ -936,16 +1108,46 @@ export function filterMenuItemsWithMutationGuards(items: MenuItem[]): MenuItem[]
   return sortAndGuardMenuItems(items, true);
 }
 
-export async function syncLatestFirestoreMenuToServer(): Promise<void> {
+/**
+ * Merges two menu item lists (e.g. server fallback + cached local items) safely without
+ * reintroducing excluded legacy items or recently deleted items.
+ */
+export function mergeMenuListsSafe(primary: MenuItem[], secondary: MenuItem[]): MenuItem[] {
+  const mergedMap = new Map<string, MenuItem>();
+  for (const item of secondary) {
+    if (item && item.id) mergedMap.set(String(item.id), item);
+  }
+  for (const item of primary) {
+    if (item && item.id) mergedMap.set(String(item.id), item);
+  }
+  return sortAndGuardMenuItems(Array.from(mergedMap.values()), true);
+}
+
+function buildMenuFingerprint(items: MenuItem[]): string {
+  return items
+    .map((it) => `${it.id}:${it.name}:${it.category}:${Number(it.price || 0)}:${it.isAvailable !== false}:${String(it.image || '').length}`)
+    .sort()
+    .join('|');
+}
+
+export async function syncLatestFirestoreMenuToServer(): Promise<boolean> {
   const token = getAdminAuthToken();
-  if (!token || !hasLoadedLiveFirestoreMenu || hasLocalMenuMutation || !latestFirestoreMenuItems) return;
+  if (!token || !hasLoadedLiveFirestoreMenu || !latestFirestoreMenuItems) return false;
   try {
-    // Only seed the server database if the server has not stored any custom menu yet
     const existingResp = await fetch('/api/settings/menu', { cache: 'no-store' });
-    if (!existingResp.ok) return;
+    if (!existingResp.ok) return false;
     const existingData = await existingResp.json().catch(() => null);
-    if (existingData && existingData.items !== null && existingData.items !== undefined) {
-      return;
+    const serverItems: MenuItem[] = Array.isArray(existingData?.items) ? existingData.items : [];
+
+    // Do not overwrite server items if pending unsynced local mutations exist
+    if (getPendingMenuCloudSyncCount() > 0) {
+      return false;
+    }
+
+    const cloudFingerprint = buildMenuFingerprint(latestFirestoreMenuItems);
+    const serverFingerprint = buildMenuFingerprint(serverItems);
+    if (existingData?.items !== null && existingData?.items !== undefined && cloudFingerprint === serverFingerprint) {
+      return true;
     }
 
     const resp = await fetch('/api/settings/menu', {
@@ -955,10 +1157,119 @@ export async function syncLatestFirestoreMenuToServer(): Promise<void> {
     });
     if (resp.status === 401) {
       notifyAdminUnauthorized();
+      return false;
     }
+    return resp.ok;
   } catch {
-    // ignore transient sync failure
+    return false;
   }
+}
+
+export async function reconcilePendingMenuCloudSync(): Promise<{
+  syncedSaved: number;
+  syncedDeleted: number;
+  failed: number;
+  quotaExceeded: boolean;
+}> {
+  let syncedSaved = 0;
+  let syncedDeleted = 0;
+  let failed = 0;
+  let quotaExceeded = false;
+
+  const pending = readPendingMenuCloudSync();
+  const pendingPayloads = readPendingMenuPayloads();
+
+  for (const delId of Object.keys(pending.deletedIds)) {
+    try {
+      await deleteDoc(doc(db, 'menu_items', delId));
+      clearPendingMenuCloudDelete(delId);
+      syncedDeleted++;
+    } catch (err: any) {
+      failed++;
+      if (isQuotaExceededFirestoreError(err)) quotaExceeded = true;
+    }
+  }
+
+  let serverItems: MenuItem[] = [];
+  try {
+    const data = await safeFetchJson<{ items?: MenuItem[] | null }>('/api/settings/menu', { cache: 'no-store' });
+    if (data && Array.isArray(data.items)) {
+      serverItems = data.items;
+    }
+  } catch {}
+
+  let localItems: MenuItem[] = [];
+  try {
+    const raw = localStorage.getItem('deolinda_custom_menu_items');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) localItems = parsed;
+    }
+  } catch {}
+
+  const candidateIds = new Set<string>([
+    ...Object.keys(pending.savedIds),
+    ...Object.keys(pendingPayloads)
+  ]);
+
+  // Also check if server/local items contain any non-excluded item missing from live Firestore
+  if (hasLoadedLiveFirestoreMenu && latestFirestoreMenuItems) {
+    const liveIds = new Set(latestFirestoreMenuItems.map(i => i.id));
+    for (const candidate of [...serverItems, ...localItems]) {
+      if (
+        candidate &&
+        candidate.id &&
+        !liveIds.has(candidate.id) &&
+        !isExcludedMenuItem(candidate.id, candidate.name) &&
+        !isMenuItemRecentlyDeleted(candidate.id)
+      ) {
+        candidateIds.add(candidate.id);
+      }
+    }
+  }
+
+  for (const savedId of candidateIds) {
+    const itemSource =
+      pendingPayloads[savedId] ||
+      serverItems.find(it => it && it.id === savedId) ||
+      localItems.find(it => it && it.id === savedId);
+
+    if (!itemSource) {
+      clearPendingMenuCloudSave(savedId);
+      continue;
+    }
+
+    try {
+      const clean = sanitizeMenuItemForFirestore(itemSource);
+      if (typeof clean.image === 'string' && clean.image.startsWith('data:image/')) {
+        clean.image = await compressImageForFirestore(clean.image, 420000);
+        if (JSON.stringify(clean).length > 750000) {
+          clean.image = await compressImageForFirestore(clean.image, 160000);
+        }
+      }
+      await setDocWithTimeout(doc(db, 'menu_items', clean.id), {
+        ...clean,
+        updatedAt: new Date().toISOString(),
+        _serverTimestamp: serverTimestamp()
+      });
+      clearPendingMenuCloudSave(savedId);
+      syncedSaved++;
+    } catch (err: any) {
+      failed++;
+      if (isQuotaExceededFirestoreError(err)) quotaExceeded = true;
+    }
+  }
+
+  await syncLatestFirestoreMenuToServer();
+
+  recordCloudSyncStatus({
+    firestoreSaved: failed === 0,
+    serverSaved: true,
+    quotaExceeded,
+    errorMessage: quotaExceeded ? 'Cota diária do Firestore excedida.' : undefined
+  });
+
+  return { syncedSaved, syncedDeleted, failed, quotaExceeded };
 }
 
 export async function saveSingleMenuItemToFirestore(item: MenuItem): Promise<MenuItem> {
@@ -967,8 +1278,11 @@ export async function saveSingleMenuItemToFirestore(item: MenuItem): Promise<Men
   // Ensure any uploaded base64 image is compressed cleanly (< 420KB) so Cloud Firestore stores it portably across all devices
   if (typeof sanitizedItem.image === 'string' && sanitizedItem.image.startsWith('data:image/')) {
     sanitizedItem.image = await compressImageForFirestore(sanitizedItem.image, 420000);
+    if (JSON.stringify(sanitizedItem).length > 750000) {
+      sanitizedItem.image = await compressImageForFirestore(sanitizedItem.image, 200000);
+    }
     if (JSON.stringify(sanitizedItem).length > 850000) {
-      sanitizedItem.image = await compressImageForFirestore(sanitizedItem.image, 220000);
+      sanitizedItem.image = await compressImageForFirestore(sanitizedItem.image, 110000);
     }
   }
 
@@ -1000,7 +1314,7 @@ export async function saveSingleMenuItemToFirestore(item: MenuItem): Promise<Men
       safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(list));
     } catch {}
 
-    // 2. Persist to Express backend API first (fast, reliable server JSON database)
+    // 2. Persist to Express backend API (server JSON database)
     try {
       const resp = await fetch('/api/settings/menu-item', {
         method: 'POST',
@@ -1025,6 +1339,7 @@ export async function saveSingleMenuItemToFirestore(item: MenuItem): Promise<Men
     }
 
     // 3. Persist to Cloud Firestore (full document replace so cleared optional fields are removed)
+    const firestorePath = `menu_items/${sanitizedItem.id}`;
     try {
       const itemDocRef = doc(db, 'menu_items', sanitizedItem.id);
       await setDocWithTimeout(itemDocRef, {
@@ -1037,10 +1352,11 @@ export async function saveSingleMenuItemToFirestore(item: MenuItem): Promise<Men
       console.log(`[Firestore] Single menu item "${sanitizedItem.name}" (${sanitizedItem.id}) saved to Cloud Firestore successfully.`);
     } catch (error: any) {
       firestoreError = error;
-      if (serverSaved) {
-        markPendingMenuCloudSave(sanitizedItem.id);
-      }
-      if (error?.message === 'Firestore write timeout') {
+      markPendingMenuCloudSave(sanitizedItem.id, sanitizedItem as MenuItem);
+      const code = String(error?.code || '').toLowerCase();
+      if (code === 'permission-denied') {
+        console.error('[Firestore] Error Info:', JSON.stringify(buildFirestoreErrorInfo(error, OperationType.WRITE, firestorePath)));
+      } else if (error?.message === 'Firestore write timeout') {
         console.warn('[Firestore] Notice: Firestore write timed out.');
       } else if (isQuotaExceededFirestoreError(error)) {
         console.warn('[Firestore] Free tier daily quota limit reached.');
@@ -1407,9 +1723,21 @@ export function subscribeToMenuItems(
     const menuColRef = collection(db, 'menu_items');
 
     const loadServerMenuFallback = async () => {
+      let cachedLocal: MenuItem[] = [];
+      try {
+        const raw = localStorage.getItem('deolinda_custom_menu_items');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) cachedLocal = parsed;
+        }
+      } catch {}
+
       const data = await safeFetchJson<{ items?: MenuItem[] | null }>('/api/settings/menu', { cache: 'no-store' });
-      if (data && Array.isArray(data.items)) {
-        const guarded = sortAndGuardMenuItems(data.items, true);
+      const serverItems = data && Array.isArray(data.items) ? data.items : [];
+
+      if (serverItems.length > 0 || cachedLocal.length > 0) {
+        // Merge server items with cached Firestore items so a stale internal_db.json never erases newly added items during Firestore quota limits
+        const guarded = mergeMenuListsSafe(serverItems, cachedLocal);
         onUpdate(guarded, { fromServerFallback: true });
         safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(guarded));
       }
@@ -1417,8 +1745,9 @@ export function subscribeToMenuItems(
 
     const reconcilePendingCloudOps = async (firestoreIds: Set<string>) => {
       const pending = readPendingMenuCloudSync();
+      const pendingPayloads = readPendingMenuPayloads();
       const deletedEntries = Object.keys(pending.deletedIds);
-      const savedEntries = Object.keys(pending.savedIds);
+      const savedEntries = Array.from(new Set([...Object.keys(pending.savedIds), ...Object.keys(pendingPayloads)]));
       if (deletedEntries.length === 0 && savedEntries.length === 0) return;
 
       for (const delId of deletedEntries) {
@@ -1437,24 +1766,23 @@ export function subscribeToMenuItems(
       if (savedEntries.length > 0) {
         try {
           const data = await safeFetchJson<{ items?: MenuItem[] | null }>('/api/settings/menu', { cache: 'no-store' });
-          if (data && Array.isArray(data.items)) {
-            for (const savedId of savedEntries) {
-              const serverItem = data.items.find(it => it && it.id === savedId);
-              if (serverItem) {
-                try {
-                  const clean = sanitizeMenuItemForFirestore(serverItem);
-                  await setDocWithTimeout(doc(db, 'menu_items', savedId), {
-                    ...clean,
-                    updatedAt: new Date().toISOString(),
-                    _serverTimestamp: serverTimestamp()
-                  });
-                  clearPendingMenuCloudSave(savedId);
-                } catch {
-                  // Will retry later
-                }
-              } else {
+          const serverItems = data && Array.isArray(data.items) ? data.items : [];
+          for (const savedId of savedEntries) {
+            const candidate = pendingPayloads[savedId] || serverItems.find(it => it && it.id === savedId);
+            if (candidate) {
+              try {
+                const clean = sanitizeMenuItemForFirestore(candidate);
+                await setDocWithTimeout(doc(db, 'menu_items', clean.id), {
+                  ...clean,
+                  updatedAt: new Date().toISOString(),
+                  _serverTimestamp: serverTimestamp()
+                });
                 clearPendingMenuCloudSave(savedId);
+              } catch {
+                // Will retry later
               }
+            } else {
+              clearPendingMenuCloudSave(savedId);
             }
           }
         } catch {}
@@ -1499,7 +1827,6 @@ export function subscribeToMenuItems(
           }
         });
 
-        // If any items failed to save to Firestore earlier (e.g. quota exceeded) and are saved locally/server, merge server values first
         const pendingCloud = readPendingMenuCloudSync();
         const hasPendingSaves = Object.keys(pendingCloud.savedIds).length > 0;
         const loadedItems = sortAndGuardMenuItems(rawLoadedItems, true);
@@ -1507,22 +1834,33 @@ export function subscribeToMenuItems(
         if (!isFromCache) {
           hasLoadedLiveFirestoreMenu = true;
           latestFirestoreMenuItems = loadedItems;
+          recordCloudSyncStatus({
+            firestoreSaved: !hasPendingSaves,
+            serverSaved: lastCloudSyncStatus.serverSaved,
+            quotaExceeded: false
+          });
           if (Object.keys(pendingCloud.deletedIds).length > 0 || hasPendingSaves) {
             void reconcilePendingCloudOps(firestoreDocIds);
           }
         }
 
-        // If we have unsynced saved items pending Firestore write, prefer server state so edits are not reverted
+        // If unsynced pending items exist locally/on server, overlay them over Firestore results instead of discarding Firestore items
         if (hasPendingSaves) {
-          void loadServerMenuFallback();
+          void (async () => {
+            const data = await safeFetchJson<{ items?: MenuItem[] | null }>('/api/settings/menu', { cache: 'no-store' });
+            const serverItems = data && Array.isArray(data.items) ? data.items : [];
+            const merged = mergeMenuListsSafe(serverItems, loadedItems);
+            onUpdate(merged, { fromCache: isFromCache });
+            safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(merged));
+          })();
           return;
         }
 
         onUpdate(loadedItems, { fromCache: isFromCache });
         safeSetLocalStorage('deolinda_custom_menu_items', JSON.stringify(loadedItems));
 
-        // Seed backend ONLY if backend menu is completely uninitialized
-        if (!syncedServerCache && !isFromCache && !hasLocalMenuMutation && loadedItems.length > 0 && getAdminAuthToken()) {
+        // Sync live Firestore menu back to Express server DB (so data/internal_db.json stays current for next deploy)
+        if (!syncedServerCache && !isFromCache && loadedItems.length > 0 && getAdminAuthToken()) {
           syncedServerCache = true;
           void syncLatestFirestoreMenuToServer();
         }
@@ -1539,8 +1877,20 @@ export function subscribeToMenuItems(
     };
 
     const unsubscribe = onSnapshot(menuColRef, processSnapshot, (err: any) => {
-      console.warn('[Firestore] Menu collection subscription notice:', err?.message || err);
-      // If Firestore hits quota limit (resource-exhausted) or client is offline, seamlessly fetch from backend API
+      const quotaHit = isQuotaExceededFirestoreError(err);
+      if (String(err?.code || '').toLowerCase() === 'permission-denied') {
+        console.error('[Firestore] Error Info:', JSON.stringify(buildFirestoreErrorInfo(err, OperationType.LIST, 'menu_items')));
+      } else {
+        console.warn('[Firestore] Menu collection subscription notice:', err?.message || err);
+      }
+      if (quotaHit) {
+        recordCloudSyncStatus({
+          firestoreSaved: lastCloudSyncStatus.firestoreSaved,
+          serverSaved: lastCloudSyncStatus.serverSaved,
+          quotaExceeded: true,
+          errorMessage: err?.message || String(err)
+        });
+      }
       void loadServerMenuFallback();
     });
 

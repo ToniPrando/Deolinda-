@@ -1361,6 +1361,86 @@ app.get("/api/settings/menu", (_req, res) => {
   }
 });
 
+function decodeFirestoreRestValue(val: any): any {
+  if (!val || typeof val !== "object") return undefined;
+  if ("stringValue" in val) return String(val.stringValue);
+  if ("booleanValue" in val) return Boolean(val.booleanValue);
+  if ("integerValue" in val) return Number(val.integerValue);
+  if ("doubleValue" in val) return Number(val.doubleValue);
+  if ("nullValue" in val) return null;
+  if ("timestampValue" in val) return String(val.timestampValue);
+  if ("arrayValue" in val) {
+    const arr = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+    return arr.map(decodeFirestoreRestValue).filter((v: any) => v !== undefined);
+  }
+  if ("mapValue" in val) {
+    const fields = val.mapValue?.fields || {};
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      const decoded = decodeFirestoreRestValue(v);
+      if (decoded !== undefined) out[k] = decoded;
+    }
+    return out;
+  }
+  return undefined;
+}
+
+let hasLocalServerMenuMutation = false;
+
+async function hydrateServerMenuFromFirestoreOnBoot(): Promise<void> {
+  try {
+    const cfgPath = path.join(process.cwd(), "firebase-applet-config.json");
+    if (!fs.existsSync(cfgPath)) return;
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+    if (!cfg?.projectId || !cfg?.apiKey) return;
+
+    const databaseId = cfg.firestoreDatabaseId || "(default)";
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(databaseId)}/documents/menu_items?pageSize=300&key=${encodeURIComponent(cfg.apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const resp = await fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+    if (!resp.ok) {
+      if (resp.status === 429) {
+        console.warn("[Server Sync] Firestore read quota exceeded on boot; using local internal_db.json cache.");
+      }
+      return;
+    }
+
+    const payload = await resp.json().catch(() => null);
+    const docs = Array.isArray(payload?.documents) ? payload.documents : null;
+    if (!docs || hasLocalServerMenuMutation) return;
+
+    const hydrated: any[] = [];
+    for (const d of docs) {
+      const fields = d?.fields || {};
+      const docNameParts = typeof d?.name === "string" ? d.name.split("/") : [];
+      const docId = docNameParts[docNameParts.length - 1] || "";
+      const itemObj: Record<string, any> = {};
+      for (const [k, v] of Object.entries(fields)) {
+        if (k === "_serverTimestamp") continue;
+        const decoded = decodeFirestoreRestValue(v);
+        if (decoded !== undefined) itemObj[k] = decoded;
+      }
+      if (!itemObj.id && docId) itemObj.id = docId;
+      if (itemObj.id && itemObj.name && !isExcludedServerMenuItem(itemObj)) {
+        hydrated.push({
+          ...itemObj,
+          category: normalizeServerItemCategory(itemObj.category)
+        });
+      }
+    }
+
+    if (hydrated.length > 0 && !hasLocalServerMenuMutation) {
+      db.menuItems = hydrated;
+      invalidateSettingsCache("menu");
+      await saveDatabaseAndFlush();
+      console.log(`[Server Sync] Hydrated ${hydrated.length} menu_items from Cloud Firestore into server cache.`);
+    }
+  } catch (err: any) {
+    console.warn("[Server Sync] Boot Firestore menu hydration skipped:", err?.message || err);
+  }
+}
+
 function processMenuItemImage(item: any): any {
   return item;
 }
@@ -1414,6 +1494,7 @@ app.post("/api/settings/menu", requireAdmin, async (req, res) => {
   try {
     const { items } = req.body || {};
     if (Array.isArray(items) && items.length <= 500) {
+      hasLocalServerMenuMutation = true;
       const processedItems = items
         .filter((it: any) => !isExcludedServerMenuItem(it))
         .map(processMenuItemImage);
@@ -1434,9 +1515,11 @@ app.post("/api/settings/menu-item", requireAdmin, async (req, res) => {
   try {
     const { item } = req.body || {};
     if (item && typeof item === "object" && typeof item.id === "string" && item.id.trim()) {
+      hasLocalServerMenuMutation = true;
       const processedItem = {
         ...processMenuItemImage(item),
-        category: normalizeServerItemCategory(item.category)
+        category: normalizeServerItemCategory(item.category),
+        updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString()
       };
       if (!Array.isArray(db.menuItems)) {
         db.menuItems = [];
@@ -1463,6 +1546,7 @@ app.delete("/api/settings/menu-item/:id", requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     if (id) {
+      hasLocalServerMenuMutation = true;
       if (!Array.isArray(db.menuItems)) {
         db.menuItems = [];
       }
@@ -2103,6 +2187,7 @@ async function startServer() {
 
   const httpServer = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Deolinda Pizzaria Napoletana server running at http://0.0.0.0:${PORT}`);
+    void hydrateServerMenuFromFirestoreOnBoot();
   });
 
   // Protect sockets against slowloris / stalled connections while supporting keep-alive bursts

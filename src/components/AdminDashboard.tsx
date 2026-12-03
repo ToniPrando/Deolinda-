@@ -73,6 +73,12 @@ import {
   saveMenuCategoriesToFirestore,
   changeAdminPassword,
   getLastCloudSyncStatus,
+  subscribeToCloudSyncStatus,
+  CloudSyncStatus,
+  reconcilePendingMenuCloudSync,
+  getPendingMenuCloudSyncCount,
+  FIRESTORE_QUOTA_UPGRADE_URL,
+  syncLatestFirestoreMenuToServer,
   DEFAULT_LOGO_SCALE,
   MIN_LOGO_SCALE,
   MAX_LOGO_SCALE,
@@ -193,18 +199,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }, 6500);
   };
 
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>(() => getLastCloudSyncStatus());
+  const [pendingCloudCount, setPendingCloudCount] = useState<number>(() => getPendingMenuCloudSyncCount());
+
+  useEffect(() => {
+    const unsub = subscribeToCloudSyncStatus((status) => {
+      setCloudSyncStatus(status);
+      setPendingCloudCount(getPendingMenuCloudSyncCount());
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setPendingCloudCount(getPendingMenuCloudSyncCount());
+    if (getPendingMenuCloudSyncCount() > 0) {
+      void reconcilePendingMenuCloudSync().then(() => {
+        setPendingCloudCount(getPendingMenuCloudSyncCount());
+      });
+    } else {
+      void syncLatestFirestoreMenuToServer();
+    }
+  }, [isOpen]);
+
   const showFirestoreOutcomeToast = (successMessage: string, fallbackWarningPrefix: string): boolean => {
     const sync = getLastCloudSyncStatus();
+    setCloudSyncStatus(sync);
+    setPendingCloudCount(getPendingMenuCloudSyncCount());
     if (sync.firestoreSaved) {
       showToastSuccess(successMessage);
       return true;
     }
-    if (sync.serverSaved) {
-      showToastSuccess(
-        `${fallbackWarningPrefix} Dados gravados com segurança no banco do servidor${sync.quotaExceeded ? ' (cota diária do Firestore atingida hoje)' : ''}.`,
-        'Salvo no Servidor'
+    if (sync.quotaExceeded) {
+      showToastError(
+        `${fallbackWarningPrefix} Cota diária gratuita do Cloud Firestore atingida hoje. Itens salvos apenas localmente precisam ser sincronizados com a nuvem após a liberação da cota para aparecerem depois do deploy.`,
+        'Cota do Firestore Atingida'
       );
-      return true;
+      return false;
+    }
+    if (sync.serverSaved) {
+      showToastError(
+        `${fallbackWarningPrefix} Salvo apenas no servidor local (falha ao enviar ao Cloud Firestore${sync.errorMessage ? `: ${sync.errorMessage}` : ''}). Use "Sincronizar" antes do deploy.`,
+        'Pendente de Sincronização na Nuvem'
+      );
+      return false;
     }
     showToastError(
       `${fallbackWarningPrefix} O servidor não confirmou o salvamento${sync.errorMessage ? ` (${sync.errorMessage})` : ''}.`,
@@ -665,29 +703,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       const persistedItem = await saveSingleMenuItemToFirestore(savedItem);
       const syncStatus = getLastCloudSyncStatus();
+      setCloudSyncStatus(syncStatus);
+      setPendingCloudCount(getPendingMenuCloudSyncCount());
 
       let updatedList: MenuItem[];
       if (editingItem) {
         updatedList = currentMenuItems.map(it => it.id === editingItem.id ? persistedItem : it);
-        setMenuNotice({
-          type: 'success',
-          text: syncStatus.firestoreSaved
-            ? `Item "${persistedItem.name}" atualizado e salvo no banco de dados com sucesso!`
-            : `Item "${persistedItem.name}" atualizado e salvo no servidor com sucesso!`
-        });
+        setMenuNotice(
+          syncStatus.firestoreSaved
+            ? {
+                type: 'success',
+                text: `Item "${persistedItem.name}" atualizado e salvo no Cloud Firestore com sucesso!`
+              }
+            : {
+                type: 'error',
+                text: `Atenção: "${persistedItem.name}" foi salvo apenas localmente${syncStatus.quotaExceeded ? ' porque a cota diária do Firestore foi atingida' : ' por falha de conexão com o Firestore'}. Clique em "Sincronizar" antes de fazer um novo deploy.`
+              }
+        );
       } else {
         updatedList = [persistedItem, ...currentMenuItems];
-        setMenuNotice({
-          type: 'success',
-          text: syncStatus.firestoreSaved
-            ? `Novo item "${persistedItem.name}" cadastrado e salvo no banco de dados com sucesso!`
-            : `Novo item "${persistedItem.name}" cadastrado e salvo no servidor com sucesso!`
-        });
+        setMenuNotice(
+          syncStatus.firestoreSaved
+            ? {
+                type: 'success',
+                text: `Novo item "${persistedItem.name}" cadastrado e salvo no Cloud Firestore com sucesso!`
+              }
+            : {
+                type: 'error',
+                text: `Atenção: "${persistedItem.name}" foi cadastrado apenas localmente${syncStatus.quotaExceeded ? ' porque a cota diária do Firestore foi atingida' : ' por falha de conexão com o Firestore'}. Clique em "Sincronizar" antes de fazer um novo deploy.`
+              }
+        );
       }
 
       showFirestoreOutcomeToast(
         `Prato "${persistedItem.name}" enviado e salvo com sucesso no Firestore!`,
-        `Prato "${persistedItem.name}" atualizado no cardápio!`
+        `Prato "${persistedItem.name}" salvo localmente.`
       );
 
       setCurrentMenuItems(updatedList);
@@ -697,7 +747,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       setIsItemModalOpen(false);
       setEditingItem(null);
-      setTimeout(() => setMenuNotice(null), 5000);
+      setTimeout(() => setMenuNotice(null), syncStatus.firestoreSaved ? 5000 : 12000);
     } catch (err: any) {
       console.error('Erro ao salvar item do cardápio:', err);
       const errMsg = err?.message || 'Erro ao salvar item no banco de dados. Tente novamente.';
@@ -713,6 +763,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     showSavingToast(`Excluindo "${name}" do Firestore...`);
     try {
       await deleteSingleMenuItemFromFirestore(id);
+      const syncStatus = getLastCloudSyncStatus();
+      setCloudSyncStatus(syncStatus);
+      setPendingCloudCount(getPendingMenuCloudSyncCount());
+
       const updatedList = currentMenuItems.filter(it => it.id !== id);
       setCurrentMenuItems(updatedList);
       if (onMenuItemsUpdated) {
@@ -721,12 +775,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       setItemToDelete(null);
       setConfirmDeleteMenuId(null);
-      setMenuNotice({ type: 'success', text: `Item "${name}" foi excluído com sucesso do cardápio!` });
+      setMenuNotice(
+        syncStatus.firestoreSaved
+          ? { type: 'success', text: `Item "${name}" foi excluído com sucesso do cardápio e do Firestore!` }
+          : { type: 'error', text: `Item "${name}" excluído localmente, mas pendente de remoção no Firestore.` }
+      );
       showFirestoreOutcomeToast(
         `Item "${name}" excluído com sucesso do Firestore!`,
-        `Item "${name}" excluído do cardápio!`
+        `Item "${name}" excluído localmente.`
       );
-      setTimeout(() => setMenuNotice(null), 5000);
+      setTimeout(() => setMenuNotice(null), 6000);
     } catch (err: any) {
       console.error('Erro ao excluir item do cardápio:', err);
       const errMsg = err?.message || `Erro ao excluir "${name}". Tente novamente.`;
@@ -1379,14 +1437,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleManualSync = async () => {
     setIsManualSyncing(true);
+    showSavingToast('Sincronizando cardápio e pedidos com o Cloud Firestore...');
     try {
+      const result = await reconcilePendingMenuCloudSync();
+      setPendingCloudCount(getPendingMenuCloudSyncCount());
       if (onRefreshOrders) {
         await onRefreshOrders();
       }
       const now = new Date();
       setLastSyncTime(`${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`);
-    } catch (e) {
+
+      if (result.quotaExceeded || result.failed > 0) {
+        showToastError(
+          result.quotaExceeded
+            ? 'Cota diária gratuita do Cloud Firestore atingida hoje. Os itens pendentes serão sincronizados assim que a cota liberar.'
+            : `${result.failed} item(ns) ainda não puderam ser enviados ao Cloud Firestore.`,
+          'Sincronização Incompleta'
+        );
+      } else {
+        showToastSuccess(
+          result.syncedSaved > 0 || result.syncedDeleted > 0
+            ? `Sincronização concluída! ${result.syncedSaved} item(ns) enviado(s) e ${result.syncedDeleted} remoção(ões) aplicada(s) no Cloud Firestore.`
+            : 'Cardápio e servidor 100% sincronizados com o Cloud Firestore!'
+        );
+      }
+    } catch (e: any) {
       console.warn(e);
+      showToastError(e?.message || 'Não foi possível concluir a sincronização com o Firestore.');
     } finally {
       setTimeout(() => setIsManualSyncing(false), 500);
     }
@@ -1524,10 +1601,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <h3 className="font-serif-italian font-bold text-lg sm:text-xl text-[#181513]">
                   Controle de Cardápio e Identidade Visual
                 </h3>
-                <span className="bg-emerald-50 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  Sincronizado ao Vivo
-                </span>
+                {cloudSyncStatus.quotaExceeded ? (
+                  <span className="bg-amber-50 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-300 flex items-center gap-1.5 shadow-2xs">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    Cota Firestore Atingida
+                  </span>
+                ) : pendingCloudCount > 0 || !cloudSyncStatus.firestoreSaved ? (
+                  <span className="bg-rose-50 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-300 flex items-center gap-1.5 shadow-2xs">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                    Pendente na Nuvem ({pendingCloudCount})
+                  </span>
+                ) : (
+                  <span className="bg-emerald-50 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                    Sincronizado ao Vivo
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[#5C554E]">
                 Gerenciamento de pratos, preços, horários e identidade visual
@@ -1538,8 +1627,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="flex items-center flex-wrap gap-2.5">
             {/* Sync Status and Manual Refresh */}
             <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-2xl border border-[#E0D5C3]">
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-100/80 text-emerald-800 rounded-xl text-[10px] font-bold border border-emerald-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <div
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-xl text-[10px] font-bold border ${
+                  cloudSyncStatus.quotaExceeded || pendingCloudCount > 0 || !cloudSyncStatus.firestoreSaved
+                    ? 'bg-amber-100/80 text-amber-900 border-amber-300'
+                    : 'bg-emerald-100/80 text-emerald-800 border-emerald-300'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full animate-pulse ${
+                    cloudSyncStatus.quotaExceeded || pendingCloudCount > 0 || !cloudSyncStatus.firestoreSaved
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                  }`}
+                ></span>
                 <span>Nuvem Firebase</span>
               </div>
               <button
@@ -1604,6 +1705,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'menu' && (
           <div className="flex-1 p-4 sm:p-6 overflow-y-auto bg-[#F4EFE6] space-y-4">
             
+            {/* Cloud Quota / Pending Sync Banner */}
+            {(cloudSyncStatus.quotaExceeded || pendingCloudCount > 0 || !cloudSyncStatus.firestoreSaved) && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-bold">
+                      {cloudSyncStatus.quotaExceeded
+                        ? 'Cota diária gratuita de leituras do Cloud Firestore atingida hoje'
+                        : `Existem ${pendingCloudCount > 0 ? `${pendingCloudCount} alteração(ões)` : 'alterações'} pendentes de sincronização com a nuvem`}
+                    </p>
+                    <p className="text-xs text-amber-900/90 leading-relaxed">
+                      {cloudSyncStatus.quotaExceeded
+                        ? 'Quando a cota diária do plano gratuito acaba, leituras em tempo real podem cair no cache local e novos itens só ficam visíveis entre deploy e outros aparelhos quando o Firestore volta a aceitar gravações (no dia seguinte ou ao atualizar o plano).'
+                        : 'Clique em "Sincronizar Nuvem Agora" antes de fazer um novo deploy para garantir que todas as pizzas estejam gravadas no Cloud Firestore e no servidor.'}
+                    </p>
+                    {cloudSyncStatus.quotaExceeded && (
+                      <a
+                        href={FIRESTORE_QUOTA_UPGRADE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#C24D2C] underline hover:text-[#A63A1E]"
+                      >
+                        <span>Verificar cota/plano do Firestore no Firebase Console</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleManualSync}
+                  disabled={isManualSyncing}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isManualSyncing ? 'animate-spin' : ''}`} />
+                  <span>Sincronizar Nuvem Agora</span>
+                </button>
+              </div>
+            )}
+
             {/* Notice Alert */}
             {menuNotice && (
               <div className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 animate-in fade-in ${
