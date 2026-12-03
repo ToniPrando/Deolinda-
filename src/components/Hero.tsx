@@ -73,12 +73,14 @@ export const Hero: React.FC<HeroProps> = ({
         </div>
       </div>
 
-      {/* 3. Grade principal abaixo da faixa de vídeo: Texto à esquerda | Foto e Cornicione à direita */}
+      {/* 3. Grade principal abaixo da faixa de vídeo:
+          - Celular: Subtítulo -> Foto -> Texto Cornicione
+          - Computador: Esquerda (Subtítulo + Texto Cornicione embaixo) | Direita (Foto ao lado) */}
       <div className="order-3 relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-10 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-12 md:grid-rows-[auto_1fr] gap-y-5 md:gap-y-6 gap-x-5 lg:gap-x-10 items-start">
 
-          {/* Coluna Esquerda: Texto centralizado próximo ao vídeo */}
-          <div className="md:col-span-6 flex flex-col items-center justify-start text-center pt-1 pb-2 sm:pt-2 sm:pb-3 md:pt-3 md:pb-4">
+          {/* Subtítulo (Esquerda superior no computador, 1º no celular) */}
+          <div className="order-1 md:col-span-6 md:col-start-1 md:row-start-1 flex flex-col items-center justify-start text-center pt-1 pb-0 sm:pt-2 md:pt-3">
             {/* Subtitle */}
             <div className="max-w-xl text-lg sm:text-xl lg:text-2xl text-[#4A423B] dark:text-[#D6CEC5] font-light leading-relaxed whitespace-pre-line text-center">
               {(!siteInfo?.heroSubtitle ||
@@ -104,8 +106,8 @@ export const Hero: React.FC<HeroProps> = ({
             </div>
           </div>
 
-          {/* Coluna Direita: Foto inteira visível com efeito Reveal fixo ao rolar + Descrição do Cornicione logo abaixo */}
-          <aside className="md:col-span-6 self-start w-full flex justify-center md:justify-end">
+          {/* Foto do Cornicione (Direita ocupando toda a lateral no computador, 2º no celular) */}
+          <aside className="order-2 md:col-span-6 md:col-start-7 md:row-start-1 md:row-span-2 self-start w-full flex justify-center md:justify-end">
             <div className="w-full max-w-[540px] bg-transparent rounded-3xl overflow-clip transition-colors duration-200">
               {/* Janela da foto com altura reduzida em 20% (681x650) mantendo o efeito Reveal */}
               <div className="relative w-full aspect-[681/650] overflow-clip rounded-3xl">
@@ -125,18 +127,21 @@ export const Hero: React.FC<HeroProps> = ({
                 </div>
                 <span className="sr-only">Cornicione da pizza napolitana</span>
               </div>
-
-              <div className="px-5 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-4 space-y-2.5 bg-transparent transition-colors duration-200">
-                <h3 className="text-lg sm:text-xl font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel leading-snug text-center">
-                  Você sabe oque é Cornicione?
-                </h3>
-
-                <p className="text-sm sm:text-[15px] text-[#4A423B] dark:text-[#D6CEC5] leading-relaxed text-justify">
-                  Diferente das bordas tradicionais ou recheadas comuns no Brasil, o corniccione é a verdadeira "alma" da pizza napolitana. É o resultado de uma massa com longa fermentação e alta hidratação, assada rapidamente em forno a lenha muito quente. Fica alto, inflado, leve, aerado por dentro (cheio de alvéolos) e crocante por fora.
-                </p>
-              </div>
             </div>
           </aside>
+
+          {/* Descrição do Cornicione (Esquerda abaixo do subtítulo e ao lado da foto no computador, 3º no celular) */}
+          <div className="order-3 md:col-span-6 md:col-start-1 md:row-start-2 flex flex-col items-center justify-start pt-0 pb-2 md:pt-2 md:pb-6">
+            <div className="w-full max-w-xl px-4 sm:px-6 md:px-2 space-y-2.5 bg-transparent transition-colors duration-200">
+              <h3 className="text-lg sm:text-xl font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel leading-snug text-center">
+                Você sabe oque é Cornicione?
+              </h3>
+
+              <p className="text-sm sm:text-[15px] lg:text-base text-[#4A423B] dark:text-[#D6CEC5] leading-relaxed text-justify">
+                Diferente das bordas tradicionais ou recheadas comuns no Brasil, o corniccione é a verdadeira "alma" da pizza napolitana. É o resultado de uma massa com longa fermentação e alta hidratação, assada rapidamente em forno a lenha muito quente. Fica alto, inflado, leve, aerado por dentro (cheio de alvéolos) e crocante por fora.
+              </p>
+            </div>
+          </div>
 
         </div>
       </div>
