@@ -29,13 +29,19 @@ export const Footer: React.FC<FooterProps> = ({ siteInfo, customLogoUrl }) => {
         <div className="flex flex-col items-center justify-center text-center space-y-4 mb-8">
           {/* Logo ao lado do Endereço */}
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-center">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white dark:bg-[#1E1A17] flex items-center justify-center shadow-sm overflow-hidden p-0.5 shrink-0 border border-[#EADFCF]/60 dark:border-white/10">
+            <div className="h-11 sm:h-13 w-auto max-w-[165px] sm:max-w-[195px] rounded-xl bg-transparent dark:bg-[#FAF7F2]/95 flex items-center justify-center px-2.5 py-1 shrink-0 transition-colors">
               <img
                 src={customLogoUrl || "/deolinda_logo.png"}
                 alt={siteInfo?.restaurantName || "Deolinda Logo"}
-                className="w-full h-full object-contain"
+                className="h-full w-auto max-w-full object-contain"
                 loading="eager"
                 referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.src.endsWith('/deolinda_logo.png')) {
+                    img.src = '/deolinda_logo.png';
+                  }
+                }}
               />
             </div>
 

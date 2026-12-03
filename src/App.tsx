@@ -309,9 +309,19 @@ export default function App() {
 
   // Custom Header Logo State & Modal
   // Custom Header Logo & Attached Emblem State
+  const isDeprecatedLogoUrl = (url: string | null): boolean => {
+    if (!url) return false;
+    return /(deolinda_lettering|deolinda_header_lettering|deolinda_default_badge|deolinda_logo_thumb|attached_emblem_logo|Captura_de_tela_2026-09-28|Gemini_Generated_Image_spqd4gspqd4gspqd)/i.test(url);
+  };
+
   const [customLogoUrl, setCustomLogoUrl] = useState<string | null>(() => {
     try {
-      return localStorage.getItem('deolinda_custom_logo');
+      const saved = localStorage.getItem('deolinda_custom_logo');
+      if (isDeprecatedLogoUrl(saved)) {
+        localStorage.removeItem('deolinda_custom_logo');
+        return null;
+      }
+      return saved;
     } catch {
       return null;
     }
@@ -339,7 +349,12 @@ export default function App() {
 
   const [customEmblemUrl, setCustomEmblemUrl] = useState<string | null>(() => {
     try {
-      return localStorage.getItem('deolinda_custom_emblem');
+      const saved = localStorage.getItem('deolinda_custom_emblem');
+      if (isDeprecatedLogoUrl(saved)) {
+        localStorage.removeItem('deolinda_custom_emblem');
+        return null;
+      }
+      return saved;
     } catch {
       return null;
     }
@@ -348,9 +363,9 @@ export default function App() {
   const [isEmblemEnabled, setIsEmblemEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('deolinda_custom_emblem_enabled');
-      return saved !== null ? saved === 'true' : true;
+      return saved !== null ? saved === 'true' : false;
     } catch {
-      return true;
+      return false;
     }
   });
 

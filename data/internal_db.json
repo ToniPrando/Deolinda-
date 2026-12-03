@@ -646,9 +646,11 @@
       "icon": "🍷"
     }
   ],
-  "customLogo": null,
+  "customLogo": "/deolinda_logo.png",
+  "customLogoScale": 225,
+  "customMobileLogoScale": 200,
   "customEmblem": null,
-  "customEmblemEnabled": true,
+  "customEmblemEnabled": false,
   "galleryPosts": [
     {
       "id": "post-1794873783567",

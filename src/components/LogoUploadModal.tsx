@@ -335,11 +335,11 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
           </button>
         </div>
 
-        {/* Active Section Header Button (Logotipo Principal Circular) */}
+        {/* Active Section Header Button (Logotipo Principal) */}
         <div className="mt-4 flex p-1 bg-white/5 border border-white/10 rounded-2xl relative z-10">
           <div className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-gradient-to-r from-[#C24D2C] to-[#E5A93C] text-white shadow-md flex items-center justify-center gap-2">
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>1. Logotipo Principal (Circular)</span>
+            <span>1. Logotipo Principal</span>
           </div>
         </div>
 
@@ -358,10 +358,10 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
           </div>
         )}
 
-        {/* LOGOTIPO PRINCIPAL (CIRCULAR) + FERRAMENTA DE TAMANHO */}
+        {/* LOGOTIPO PRINCIPAL + FERRAMENTA DE TAMANHO */}
         <div className="mt-4 space-y-4 relative z-10">
           <p className="text-xs text-white/70 leading-relaxed bg-white/5 p-3 rounded-xl border border-white/10">
-            Altera a insígnia circular oficial da Pizzaria Deolinda e ajusta o tamanho de exibição no site.
+            Altera o logotipo oficial da Pizzaria Deolinda e ajusta o tamanho de exibição no site.
           </p>
 
           {/* Drop & Select Area with Live Scaled Preview */}
@@ -379,13 +379,13 @@ export const LogoUploadModal: React.FC<LogoUploadModalProps> = ({
             <div className="flex flex-col items-center gap-3 w-full">
               <div className="w-full min-h-[120px] flex items-center justify-center py-1">
                 <div
-                  style={{ width: `${previewPixelSize}px` }}
-                  className="max-w-full aspect-square rounded-full bg-[#0D0B0A] border-2 border-[#E5A93C]/60 p-2 flex items-center justify-center overflow-hidden shadow-2xl transition-all duration-200 shrink-0"
+                  style={{ width: `${Math.max(140, Math.round(previewPixelSize * 2))}px` }}
+                  className="max-w-full rounded-2xl bg-[#FAF7F2] border-2 border-[#E5A93C]/60 px-4 py-3 flex items-center justify-center overflow-hidden shadow-2xl transition-all duration-200 shrink-0"
                 >
                   <img
                     src={displayedPreviewSrc}
                     alt="Prévia do logotipo"
-                    className="w-full h-full object-contain filter drop-shadow-md"
+                    className="w-full h-auto max-h-28 object-contain filter drop-shadow-xs"
                   />
                 </div>
               </div>

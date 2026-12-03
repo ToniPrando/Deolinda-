@@ -3477,7 +3477,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </h4>
                     </div>
                     <p className="text-xs sm:text-sm text-[#5C554E]">
-                      Insígnia circular oficial da Pizzaria Deolinda. Visível no topo do cabeçalho, no centro do hero e em documentos oficiais.
+                      Logotipo oficial da Pizzaria Deolinda exibido na tela inicial, no rodapé e nos documentos do site.
                     </p>
                   </div>
 
@@ -3500,8 +3500,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className="text-[10px] uppercase font-bold tracking-widest text-[#E5A93C] mb-4 bg-white/10 px-3 py-1 rounded-full">
                       Visualização no Fundo Escuro
                     </span>
-                    <div className="flex items-center justify-center mb-3">
-                      <div className="w-16 h-16 rounded-full bg-[#181513] border-2 border-[#E5A93C] p-1 flex items-center justify-center shadow-xl shadow-[#C24D2C]/40 overflow-hidden shrink-0">
+                    <div className="flex items-center justify-center mb-1">
+                      <div className="w-48 sm:w-56 h-20 rounded-2xl bg-[#FAF7F2] border-2 border-[#E5A93C] px-4 py-2 flex items-center justify-center shadow-xl shadow-[#C24D2C]/30 overflow-hidden shrink-0">
                         <img
                           src={customLogoUrl || "/deolinda_logo.png"}
                           alt="Logomarca Deolinda Preview"
@@ -3512,8 +3512,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         />
                       </div>
                     </div>
-                    <span className="font-serif-italian text-lg font-bold text-[#FAF7F2] mb-0.5">Deolinda</span>
-                    <span className="text-[10px] tracking-widest uppercase font-semibold text-[#E5A93C]/90 font-cinzel">Pizzaria Napoletana</span>
                   </div>
 
                   {/* Light Theme Document Preview */}
@@ -3521,8 +3519,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className="text-[10px] uppercase font-bold tracking-widest text-[#C24D2C] mb-4 bg-[#C24D2C]/10 px-3 py-1 rounded-full">
                       Visualização em Fundo Claro
                     </span>
-                    <div className="flex items-center justify-center mb-3">
-                      <div className="w-16 h-16 rounded-2xl bg-white border border-[#E0D5C3] p-1.5 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+                    <div className="flex items-center justify-center mb-1">
+                      <div className="w-48 sm:w-56 h-20 rounded-2xl bg-white border border-[#E0D5C3] px-4 py-2 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
                         <img
                           src={customLogoUrl || "/deolinda_logo.png"}
                           alt="Logomarca Deolinda Preview Claro"
@@ -3533,8 +3531,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         />
                       </div>
                     </div>
-                    <span className="font-serif-italian text-lg font-bold text-[#181513] mb-0.5">Deolinda</span>
-                    <span className="text-[10px] tracking-widest uppercase font-semibold text-[#C24D2C] font-cinzel">Pizzaria Napoletana</span>
                   </div>
                 </div>
 
@@ -3978,7 +3974,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                       {/* Header Lockup Simulation */}
                       <div className="p-3 rounded-xl bg-black/40 border border-white/5 flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#181513] border border-[#E5A93C] flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                        <div className="w-24 h-10 rounded-xl bg-[#FAF7F2] border border-[#E5A93C] flex items-center justify-center px-2 py-1 overflow-hidden shrink-0">
                           <img
                             src={customLogoUrl || "/deolinda_logo.png"}
                             alt="Logo"
