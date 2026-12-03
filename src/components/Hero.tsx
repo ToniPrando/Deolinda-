@@ -75,12 +75,12 @@ export const Hero: React.FC<HeroProps> = ({
 
       {/* 3. Grade principal abaixo da faixa de vídeo:
           - Celular: Subtítulo -> Foto -> Texto Cornicione
-          - Computador: Esquerda (Subtítulo + Texto Cornicione embaixo) | Direita (Foto ao lado) */}
+          - Computador: Esquerda superior (Subtítulo) | Esquerda inferior colada à foto (Texto Cornicione) | Direita (Foto ao lado) */}
       <div className="order-3 relative z-10 w-full max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-0 pb-0">
-        <div className="grid grid-cols-1 md:grid-cols-12 md:grid-rows-[auto_1fr] gap-y-5 md:gap-y-6 gap-x-5 lg:gap-x-10 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-12 md:grid-rows-[auto_1fr] gap-y-5 md:gap-y-0 gap-x-4 md:gap-x-4 lg:gap-x-5 items-start">
 
           {/* Subtítulo (Esquerda superior no computador, 1º no celular) */}
-          <div className="order-1 md:col-span-6 md:col-start-1 md:row-start-1 flex flex-col items-center justify-start text-center pt-1 pb-0 sm:pt-2 md:pt-3">
+          <div className="order-1 md:col-span-7 md:col-start-1 md:row-start-1 flex flex-col items-center justify-start text-center pt-1 pb-0 sm:pt-2 md:pt-3 md:pb-10 lg:pb-14">
             {/* Subtitle */}
             <div className="max-w-xl text-lg sm:text-xl lg:text-2xl text-[#4A423B] dark:text-[#D6CEC5] font-light leading-relaxed whitespace-pre-line text-center">
               {(!siteInfo?.heroSubtitle ||
@@ -107,7 +107,7 @@ export const Hero: React.FC<HeroProps> = ({
           </div>
 
           {/* Foto do Cornicione (Direita ocupando toda a lateral no computador, 2º no celular) */}
-          <aside className="order-2 md:col-span-6 md:col-start-7 md:row-start-1 md:row-span-2 self-start w-full flex justify-center md:justify-end">
+          <aside className="order-2 md:col-span-5 md:col-start-8 md:row-start-1 md:row-span-2 self-start w-full flex justify-center md:justify-start">
             <div className="w-full max-w-[540px] bg-transparent rounded-3xl overflow-clip transition-colors duration-200">
               {/* Janela da foto com altura reduzida em 20% (681x650) mantendo o efeito Reveal */}
               <div className="relative w-full aspect-[681/650] overflow-clip rounded-3xl">
@@ -130,9 +130,9 @@ export const Hero: React.FC<HeroProps> = ({
             </div>
           </aside>
 
-          {/* Descrição do Cornicione (Esquerda abaixo do subtítulo e ao lado da foto no computador, 3º no celular) */}
-          <div className="order-3 md:col-span-6 md:col-start-1 md:row-start-2 flex flex-col items-center justify-start pt-0 pb-2 md:pt-2 md:pb-6">
-            <div className="w-full max-w-xl px-4 sm:px-6 md:px-2 space-y-2.5 bg-transparent transition-colors duration-200">
+          {/* Descrição do Cornicione (Esquerda inferior no computador, distante do texto de cima e colada com a imagem ao lado; 3º no celular) */}
+          <div className="order-3 md:col-span-7 md:col-start-1 md:row-start-2 md:self-end flex flex-col items-center md:items-end justify-end pt-0 pb-2 md:pt-12 lg:pt-16 md:pb-1">
+            <div className="w-full max-w-xl md:max-w-[540px] px-4 sm:px-6 md:px-0 space-y-2.5 bg-transparent transition-colors duration-200">
               <h3 className="text-lg sm:text-xl font-bold text-[#181513] dark:text-[#FAF7F2] font-cinzel leading-snug text-center">
                 Você sabe oque é Cornicione?
               </h3>
